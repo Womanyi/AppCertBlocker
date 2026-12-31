@@ -139,3 +139,5 @@ iscc installer\AppCertBlocker.iss
 **ManYi（LuLu）** · womanyi2023@outlook.com · GitHub: [@Womanyi](https://github.com/Womanyi)
 
 项目主页：<https://github.com/Womanyi/AppCertBlocker>
+
+> 本仓库源码为 v1.0.0 发布版本；安装包、单文件版与绿色包见 [Releases](https://github.com/Womanyi/AppCertBlocker/releases)。
