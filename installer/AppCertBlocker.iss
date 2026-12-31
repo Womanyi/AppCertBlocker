@@ -2,7 +2,7 @@
 ; 构建前请先执行：dotnet build src\AppCertBlocker\AppCertBlocker.csproj -c Release
 
 #define MyAppName "AppCertBlocker"
-#define MyAppVersion "1.0.1"
+#define MyAppVersion "1.0.2"
 #define MyAppPublisher "ManYi (LuLu)"
 #define MyAppURL "https://github.com/Womanyi/AppCertBlocker"
 #define MyAppExeName "AppCertBlocker.exe"
@@ -33,7 +33,7 @@ UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName} {#MyAppVersion}
 LicenseFile=..\src\AppCertBlocker\Resources\Agreement.txt
 ShowLanguageDialog=no
-VersionInfoVersion=1.0.1.0
+VersionInfoVersion=1.0.2.0
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription=应用与证书黑名单管理器 安装程序
 VersionInfoProductName={#MyAppName}

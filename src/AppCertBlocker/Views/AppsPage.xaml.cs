@@ -228,6 +228,11 @@ namespace AppCertBlocker.Views
         {
             if (!((sender as CheckBox)?.DataContext is AppRule r)) return;
             bool enable = (sender as CheckBox)?.IsChecked == true;
+            if (!enable && !SecurityGate.ConfirmSensitive(Window.GetWindow(this), "停用应用规则「" + r.DisplayName + "」"))
+            {
+                Reload();
+                return;
+            }
             S.Rules.SetAppRuleEnabled(r.Id, enable);
             S.Log.Write("规则", $"{(enable ? "启用" : "停用")}应用规则「{r.DisplayName}」（{r.KindText}）。");
             if (enable && S.Settings.Current.TerminateRunningOnAdd) GuardServiceManager.RequestRescan();
@@ -240,6 +245,7 @@ namespace AppCertBlocker.Views
             var answer = MessageBox.Show(Window.GetWindow(this), $"确定删除这条规则吗？\n\n{r.DisplayName}\n{r.KindText}：{r.Value}", "删除规则",
                 MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer != MessageBoxResult.Yes) return;
+            if (!SecurityGate.ConfirmSensitive(Window.GetWindow(this), "删除应用规则「" + r.DisplayName + "」")) return;
             S.Rules.RemoveAppRule(r.Id);
             S.Log.Write("规则", $"删除应用规则「{r.DisplayName}」（{r.KindText}）。");
             await SyncPolicyAsync();

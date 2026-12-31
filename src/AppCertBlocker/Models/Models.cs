@@ -87,6 +87,12 @@ namespace AppCertBlocker.Models
         public bool SystemPolicyEnabled { get; set; } = false;
         /// <summary>界面主题：Dark / Light。</summary>
         public string Theme { get; set; } = "Dark";
+        /// <summary>是否启用界面密码保护。默认关闭（默认不带密码）。</summary>
+        public bool PasswordProtectionEnabled { get; set; } = false;
+        /// <summary>自定义密码的 PBKDF2-SHA256 哈希（Base64）；为空表示未设置自定义密码。</summary>
+        public string? CustomPasswordHash { get; set; }
+        public string? CustomPasswordSalt { get; set; }
+        public int CustomPasswordIterations { get; set; }
     }
 
     public sealed class LogEntry

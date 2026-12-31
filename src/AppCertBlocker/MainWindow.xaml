@@ -62,7 +62,7 @@
                             <TextBlock x:Name="SidePolicyText" Text="系统策略：未启用" FontSize="11" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,4,0,0" />
                         </StackPanel>
                     </Border>
-                    <TextBlock Text="v1.0.1 · GPL-3.0" FontSize="11" Foreground="{DynamicResource SubtleTextBrush}" Margin="4,10,0,0" />
+                    <TextBlock Text="v1.0.2 · GPL-3.0" FontSize="11" Foreground="{DynamicResource SubtleTextBrush}" Margin="4,10,0,0" />
                     <TextBlock Text="by ManYi (LuLu)" FontSize="11" Foreground="{DynamicResource SubtleTextBrush}" Margin="4,3,0,0" />
                 </StackPanel>
             </Grid>
@@ -94,6 +94,31 @@
             </Grid>
 
             <ContentControl x:Name="PageHost" Grid.Row="1" Margin="28,18,28,20" />
+        </Grid>
+
+        <!-- 锁屏遮罩：启用密码保护时覆盖整个窗口 -->
+        <Grid x:Name="LockOverlay" Grid.ColumnSpan="2" Visibility="Collapsed" Background="{DynamicResource OverlayBrush}">
+            <Border Style="{StaticResource Card}" Width="480" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="28,26" Background="{DynamicResource SidebarBrush}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <Image Source="/Resources/app.png" Width="44" Height="44" />
+                        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="AppCertBlocker 已锁定" FontSize="18" FontWeight="SemiBold" />
+                            <TextBlock Text="输入密码以解锁配置界面" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,3,0,0" />
+                        </StackPanel>
+                    </StackPanel>
+                    <PasswordBox x:Name="PasswordBox" Height="40" Background="{DynamicResource InputBrush}" Foreground="{DynamicResource TextBrush}"
+                                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="10,9" FontSize="14" Margin="0,18,0,0"
+                                 CaretBrush="{DynamicResource TextBrush}" KeyDown="PasswordBox_KeyDown" />
+                    <TextBlock x:Name="LockErrorText" Style="{StaticResource ErrorText}" Margin="0,8,0,0" Visibility="Collapsed" />
+                    <Grid Margin="0,16,0,0">
+                        <Button Style="{StaticResource GhostButton}" Content="退出程序" HorizontalAlignment="Left" Click="LockExit_Click" />
+                        <Button Style="{StaticResource PrimaryButton}" Content="解锁" HorizontalAlignment="Right" MinWidth="110" Click="Unlock_Click" />
+                    </Grid>
+                    <TextBlock FontSize="11" Foreground="{DynamicResource SubtleTextBrush}" TextWrapping="Wrap" Margin="0,14,0,0"
+                               Text="说明：密码只锁定本配置界面；后台守护服务不受影响，仍会按规则持续拦截。" />
+                </StackPanel>
+            </Border>
         </Grid>
     </Grid>
 </Window>

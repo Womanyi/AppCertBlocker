@@ -216,6 +216,7 @@ namespace AppCertBlocker
                 var w = new AddAppDialog(info); w.Show(); w.Close();
             });
             Try("ProcessPickerWindow", () => { var w = new ProcessPickerWindow(); w.Show(); w.Close(); });
+            Try("PasswordPromptWindow", () => { var w = new PasswordPromptWindow("测试操作"); w.Show(); w.Close(); });
             try { System.IO.File.WriteAllText(System.IO.Path.Combine(AppPaths.Root, "ui-smoke.log"), report.ToString(), new System.Text.UTF8Encoding(false)); } catch { }
         }
 

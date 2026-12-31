@@ -163,6 +163,11 @@ namespace AppCertBlocker.Views
             if (!((sender as CheckBox)?.DataContext is CertRow row)) return;
             bool enable = (sender as CheckBox)?.IsChecked == true;
             CertRule rule = row.Rule;
+            if (!enable && !SecurityGate.ConfirmSensitive(Window.GetWindow(this), "停用证书规则「" + rule.DisplayName + "」"))
+            {
+                Reload();
+                return;
+            }
             if (enable)
             {
                 try
@@ -192,6 +197,7 @@ namespace AppCertBlocker.Views
             var answer = MessageBox.Show(Window.GetWindow(this), $"确定删除这条证书规则并恢复信任吗？\n\n{rule.Subject}\n指纹：{rule.Thumbprint}", "删除证书规则",
                 MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer != MessageBoxResult.Yes) return;
+            if (!SecurityGate.ConfirmSensitive(Window.GetWindow(this), "删除证书规则「" + rule.DisplayName + "」")) return;
             if (rule.AddedToUntrustedStore)
                 CertificateService.RemoveFromUntrustedStore(rule.Thumbprint, out _);
             S.Rules.RemoveCertRule(rule.Id);

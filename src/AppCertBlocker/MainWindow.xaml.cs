@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using AppCertBlocker.Core;
@@ -25,6 +26,7 @@ namespace AppCertBlocker
         private readonly DispatcherTimer _statusTimer = new DispatcherTimer();
         private bool _exiting;
         private bool _ready;
+        private bool _locked;
 
         /// <summary>以 --minimized 启动且设置了「显示托盘图标 + 启动时最小化到托盘」时，初始不显示主窗口。</summary>
         public bool StartHidden { get; }
@@ -56,10 +58,14 @@ namespace AppCertBlocker
 
             StateChanged += (_, __) =>
             {
-                if (WindowState == WindowState.Minimized && S.Settings.Current.ShowTrayIcon && S.Settings.Current.MinimizeToTray)
+                if (WindowState == WindowState.Minimized)
                 {
-                    Hide();
-                    WindowState = WindowState.Normal;
+                    if (S.Settings.Current.PasswordProtectionEnabled && !_locked) LockNow();
+                    if (S.Settings.Current.ShowTrayIcon && S.Settings.Current.MinimizeToTray)
+                    {
+                        Hide();
+                        WindowState = WindowState.Normal;
+                    }
                 }
             };
 
@@ -72,7 +78,54 @@ namespace AppCertBlocker
             UpdateStatus();
             _ready = true;
             if (!string.IsNullOrEmpty(initialPage)) Navigate(initialPage);
+            if (S.Settings.Current.PasswordProtectionEnabled) LockNow(); else UnlockNow();
         }
+
+        /// <summary>锁定配置界面（需要验证密码才能解锁）。</summary>
+        public void LockNow()
+        {
+            if (!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(new Action(LockNow)); return; }
+            _locked = true;
+            LockErrorText.Visibility = Visibility.Collapsed;
+            PasswordBox.Password = "";
+            LockOverlay.Visibility = Visibility.Visible;
+            Dispatcher.BeginInvoke(new Action(() => { try { PasswordBox.Focus(); } catch { } }), DispatcherPriority.Input);
+            try { S.Log.Write("安全", "配置界面已锁定，需要验证密码解锁。"); } catch { }
+        }
+
+        private void UnlockNow()
+        {
+            _locked = false;
+            LockOverlay.Visibility = Visibility.Collapsed;
+            PasswordBox.Password = "";
+            LockErrorText.Visibility = Visibility.Collapsed;
+        }
+
+        private void TryUnlock()
+        {
+            if (PasswordService.Verify(S.Settings.Current, PasswordBox.Password, DateTime.Today))
+            {
+                UnlockNow();
+                try { S.Log.Write("安全", "密码验证通过，配置界面已解锁。"); } catch { }
+                return;
+            }
+            LockErrorText.Text = "密码不正确，请重试。";
+            LockErrorText.Visibility = Visibility.Visible;
+            try { PasswordBox.SelectAll(); PasswordBox.Focus(); } catch { }
+        }
+
+        private void Unlock_Click(object sender, RoutedEventArgs e) => TryUnlock();
+
+        private void PasswordBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                TryUnlock();
+                e.Handled = true;
+            }
+        }
+
+        private void LockExit_Click(object sender, RoutedEventArgs e) => ExitApplication();
 
         private static Drawing.Icon LoadAppIcon()
         {
@@ -164,6 +217,8 @@ namespace AppCertBlocker
         public void ShowFromTray()
         {
             if (!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(new Action(ShowFromTray)); return; }
+            // 每次打开/恢复界面都要重新输入密码（启用密码保护时）
+            if (S.Settings.Current.PasswordProtectionEnabled && !_locked) LockNow();
             if (!IsVisible) Show();
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
             Activate();
@@ -219,6 +274,7 @@ namespace AppCertBlocker
             if (st.ShowTrayIcon && st.MinimizeToTray)
             {
                 e.Cancel = true;
+                if (st.PasswordProtectionEnabled && !_locked) LockNow();
                 Hide();
                 return;
             }

@@ -254,6 +254,17 @@
             </Style>
 
             <!-- ============ 输入框 ============ -->
+            <Style x:Key="PasswordInput" TargetType="PasswordBox">
+                <Setter Property="Height" Value="38" />
+                <Setter Property="Background" Value="{DynamicResource InputBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Padding" Value="10,9" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="CaretBrush" Value="{DynamicResource TextBrush}" />
+            </Style>
+
             <Style x:Key="InputBox" TargetType="TextBox">
                 <Setter Property="Background" Value="{DynamicResource InputBrush}" />
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />

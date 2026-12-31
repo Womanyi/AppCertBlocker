@@ -57,6 +57,10 @@ namespace AppCertBlocker.Views
                 SwitchStartMin.IsChecked = st.StartMinimized;
                 SwitchStartMin.IsEnabled = st.ShowTrayIcon;
                 SwitchDark.IsChecked = !string.Equals(st.Theme, "Light", StringComparison.OrdinalIgnoreCase);
+                SwitchPassword.IsChecked = st.PasswordProtectionEnabled;
+                PasswordStatusText.Text = PasswordService.HasCustomPassword(st)
+                    ? "当前：已设置自定义密码（加盐哈希保存在本机，不保存明文）"
+                    : "当前：未设置自定义密码";
                 PolicyStatusText.Text = S.Srp.IsEnabled
                     ? "当前状态：已启用。规则列表变化时会自动同步到系统策略；关闭时会还原启用前的注册表状态。"
                     : "当前状态：未启用。开启后会把已启用的路径规则与证书规则写入系统策略。";
@@ -75,6 +79,11 @@ namespace AppCertBlocker.Views
         {
             if (_loading) return;
             bool on = SwitchGuard.IsChecked == true;
+            if (!on && !SecurityGate.ConfirmSensitive(Window.GetWindow(this), "关闭守护引擎"))
+            {
+                LoadState();
+                return;
+            }
             S.Settings.Update(s => s.GuardEnabled = on);
             S.Log.Write("设置", on ? "已开启守护引擎（后台服务会在大约 1 秒内应用）。" : "已关闭守护引擎（后台服务保持运行，但不再扫描进程）。");
         }
@@ -121,6 +130,7 @@ namespace AppCertBlocker.Views
 
         private async void ServiceStop_Click(object sender, RoutedEventArgs e)
         {
+            if (!SecurityGate.ConfirmSensitive(Window.GetWindow(this), "停止后台守护服务")) { LoadState(); return; }
             var res = await Task.Run(() => GuardServiceManager.Stop());
             S.Log.Write("服务", res.message);
             if (!res.ok) MessageBox.Show(Window.GetWindow(this), res.message, "后台守护服务", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -133,6 +143,7 @@ namespace AppCertBlocker.Views
                 "将停止并卸载后台守护服务 AppCertBlockerSvc。\n\n卸载后本软件不再进行后台实时拦截（系统策略层若已启用仍由 Windows 执行）。\n\n确定卸载服务吗？",
                 "卸载后台守护服务", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (confirm != MessageBoxResult.Yes) { LoadState(); return; }
+            if (!SecurityGate.ConfirmSensitive(Window.GetWindow(this), "卸载后台守护服务")) { LoadState(); return; }
             var res = await Task.Run(() => GuardServiceManager.Remove());
             S.Log.Write("服务", res.message);
             if (!res.ok) MessageBox.Show(Window.GetWindow(this), res.message, "后台守护服务", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -165,6 +176,7 @@ namespace AppCertBlocker.Views
                     "确定解除系统策略层并恢复启用前的策略状态吗？\n\n之后只有守护层继续生效。",
                     "解除系统策略层", MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (confirm != MessageBoxResult.Yes) { LoadState(); return; }
+                if (!SecurityGate.ConfirmSensitive(Window.GetWindow(this), "解除系统策略层")) { LoadState(); return; }
                 S.Settings.Update(s => s.SystemPolicyEnabled = false);
                 var result = await Task.Run(() => S.Srp.Disable());
                 if (!result.ok)
@@ -195,6 +207,72 @@ namespace AppCertBlocker.Views
             bool on = SwitchStartMin.IsChecked == true;
             S.Settings.Update(s => s.StartMinimized = on);
             S.Log.Write("设置", on ? "启动时最小化到托盘。" : "启动时显示主窗口。");
+        }
+
+        private void Password_Click(object sender, RoutedEventArgs e)
+        {
+            if (_loading) return;
+            bool on = SwitchPassword.IsChecked == true;
+            if (!on && !SecurityGate.ConfirmSensitive(Window.GetWindow(this), "关闭密码保护"))
+            {
+                LoadState();
+                return;
+            }
+            S.Settings.Update(s => s.PasswordProtectionEnabled = on);
+            S.Log.Write("安全", on ? "已开启密码保护：打开界面与部分敏感操作需要验证密码。" : "已关闭密码保护。");
+            if (on && Window.GetWindow(this) is MainWindow mwOn) mwOn.LockNow();
+        }
+
+        private void LockNow_Click(object sender, RoutedEventArgs e)
+        {
+            if (Window.GetWindow(this) is MainWindow mw) mw.LockNow();
+        }
+
+        private void SavePassword_Click(object sender, RoutedEventArgs e)
+        {
+            string pwd = NewPasswordBox.Password;
+            string confirm = ConfirmPasswordBox.Password;
+            if (pwd.Length < 4)
+            {
+                MessageBox.Show(Window.GetWindow(this), "自定义密码至少需要 4 个字符。", "自定义密码", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            if (!string.Equals(pwd, confirm, StringComparison.Ordinal))
+            {
+                MessageBox.Show(Window.GetWindow(this), "两次输入的密码不一致。", "自定义密码", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            var current = S.Settings.Current;
+            if (current.PasswordProtectionEnabled && PasswordService.HasCustomPassword(current)
+                && !SecurityGate.ConfirmSensitive(Window.GetWindow(this), "修改自定义密码"))
+                return;
+            S.Settings.Update(s =>
+            {
+                PasswordService.SetCustomPassword(s, pwd);
+                s.PasswordProtectionEnabled = true;
+            });
+            NewPasswordBox.Password = "";
+            ConfirmPasswordBox.Password = "";
+            S.Log.Write("安全", "已保存自定义密码并启用密码保护（密码以加盐哈希保存，不存明文）。");
+            LoadState();
+            MessageBox.Show(Window.GetWindow(this), "自定义密码已保存，密码保护已启用。", "自定义密码", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private void ClearPassword_Click(object sender, RoutedEventArgs e)
+        {
+            var current = S.Settings.Current;
+            if (!PasswordService.HasCustomPassword(current))
+            {
+                MessageBox.Show(Window.GetWindow(this), "当前没有设置自定义密码。", "自定义密码", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            var answer = MessageBox.Show(Window.GetWindow(this), "确定清除自定义密码吗？", "清除自定义密码", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer != MessageBoxResult.Yes) return;
+            if (current.PasswordProtectionEnabled && !SecurityGate.ConfirmSensitive(Window.GetWindow(this), "清除自定义密码"))
+                return;
+            S.Settings.Update(s => PasswordService.ClearCustomPassword(s));
+            S.Log.Write("安全", "已清除自定义密码。");
+            LoadState();
         }
 
         private void Theme_Click(object sender, RoutedEventArgs e)
@@ -239,6 +317,7 @@ namespace AppCertBlocker.Views
         {
             var dlg = new OpenFileDialog { Title = "导入规则", Filter = "规则文件 (*.json)|*.json|所有文件 (*.*)|*.*" };
             if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
+            if (!SecurityGate.ConfirmSensitive(Window.GetWindow(this), "导入规则")) return;
             try
             {
                 var (addedApps, addedCerts, skipped) = S.Rules.ImportFrom(dlg.FileName);

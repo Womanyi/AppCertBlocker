@@ -146,6 +146,44 @@
                 </StackPanel>
             </Border>
 
+            <!-- 安全（密码保护） -->
+            <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="安全（密码保护）" FontSize="15" FontWeight="SemiBold" />
+                    <TextBlock Style="{StaticResource SettingDesc}" Margin="0,5,0,14"
+                               Text="默认不启用密码保护。启用后，启动软件、从托盘或最小化恢复、再次运行本程序打开界面时，都需要输入密码才能查看和操作；删除规则、停用规则、关闭守护引擎、解除系统策略层、停止或卸载守护服务、关闭密码保护、修改/清除自定义密码、导入规则等敏感操作会再次要求输入密码。设置自定义密码后可使用自定义密码解锁；其它可用的解锁方式见项目 README。密码只保护本配置界面，不会暂停后台守护服务，也不加密数据文件。" />
+                    <Grid Margin="0,0,0,14">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource SettingTitle}" Text="启用密码保护" />
+                            <TextBlock Style="{StaticResource SettingDesc}" Text="默认关闭；开启后立即锁定界面，下次打开界面需要密码" />
+                        </StackPanel>
+                        <CheckBox x:Name="SwitchPassword" Grid.Column="1" Style="{StaticResource Switch}" Click="Password_Click" VerticalAlignment="Center" />
+                    </Grid>
+                    <Border Style="{StaticResource Divider}" />
+                    <StackPanel Margin="0,0,0,10">
+                        <TextBlock Style="{StaticResource SettingTitle}" Text="自定义密码" />
+                        <TextBlock x:Name="PasswordStatusText" Style="{StaticResource SettingDesc}" Text="当前：未设置自定义密码" />
+                    </StackPanel>
+                    <Grid Margin="0,0,0,14">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="14" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="新密码" FontSize="11.5" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,0,0,5" />
+                            <PasswordBox x:Name="NewPasswordBox" Style="{StaticResource PasswordInput}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="确认新密码" FontSize="11.5" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,0,0,5" />
+                            <PasswordBox x:Name="ConfirmPasswordBox" Style="{StaticResource PasswordInput}" />
+                        </StackPanel>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Style="{StaticResource PrimaryButton}" Click="SavePassword_Click" Content="保存自定义密码" />
+                        <Button Style="{StaticResource GhostButton}" Margin="10,0,0,0" Click="ClearPassword_Click" Content="清除自定义密码" />
+                        <Button Style="{StaticResource GhostButton}" Margin="10,0,0,0" Click="LockNow_Click" Content="立即锁定界面" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
             <!-- 数据 -->
             <Border Style="{StaticResource Card}" Margin="0,0,0,14">
                 <StackPanel>
@@ -166,7 +204,7 @@
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                     <Image Source="/Resources/app.png" Width="58" Height="58" VerticalAlignment="Top" />
                     <StackPanel Grid.Column="1" Margin="14,0,0,0">
-                            <TextBlock Text="AppCertBlocker 1.0.1" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="AppCertBlocker 1.0.2" FontSize="15" FontWeight="SemiBold" />
                         <TextBlock Text="应用与证书黑名单管理器 · 免费开源软件" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,3,0,0" />
                         <TextBlock FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,6,0,0" Text="作者：ManYi（LuLu） · womanyi2023@outlook.com" />
                         <TextBlock FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,2,0,0" Text="许可证：GNU GPL-3.0 · 无遥测、无联网上传" />

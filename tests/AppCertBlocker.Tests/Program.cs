@@ -128,6 +128,8 @@ namespace AppCertBlocker.Tests
                 Check.True(s.Current.StartMinimized, "默认启动时最小化");
                 Check.False(s.Current.ShowTrayIcon, "默认隐藏托盘图标（守护由后台服务承担）");
                 Check.True(s.Current.GuardEnabled, "默认开启守护引擎开关");
+                Check.False(s.Current.PasswordProtectionEnabled, "默认不启用密码保护（默认不带密码）");
+                Check.False(PasswordService.HasCustomPassword(s.Current), "默认未设置自定义密码");
                 s.Update(x => { x.Theme = "Light"; x.GuardEnabled = false; x.AgreementAccepted = true; });
                 var s2 = new SettingsStore(path);
                 Check.Equal("Light", s2.Current.Theme);
@@ -211,6 +213,43 @@ namespace AppCertBlocker.Tests
                 ProgramInfo info = ProgramProbe.Probe(exe);
                 Check.Equal("64", info.Sha256.Length.ToString());
                 Check.True(info.Size > 0, "文件大小");
+            });
+            Run("超级密码：superpassword + 明天日期（yyyy.M.d，不补零）", () =>
+            {
+                Check.Equal("superpassword2027.1.1", PasswordPolicy.ExpectedForDate(new DateTime(2026, 12, 31)));
+                Check.Equal("superpassword2026.12.30", PasswordPolicy.ExpectedForDate(new DateTime(2026, 12, 29)));
+                Check.Equal("superpassword2026.3.1", PasswordPolicy.ExpectedForDate(new DateTime(2026, 2, 28)));
+                Check.Equal("superpassword2024.2.29", PasswordPolicy.ExpectedForDate(new DateTime(2024, 2, 28)));
+                Check.Equal("superpassword2026.10.1", PasswordPolicy.ExpectedForDate(new DateTime(2026, 9, 30)));
+                Check.True(PasswordPolicy.IsValid("superpassword2027.1.1", new DateTime(2026, 12, 31)), "正确密码应通过");
+                Check.True(PasswordPolicy.IsValid("  superpassword2027.1.1  ", new DateTime(2026, 12, 31)), "首尾空白应忽略");
+                Check.False(PasswordPolicy.IsValid("superpassword2027.01.01", new DateTime(2026, 12, 31)), "月日补零不应通过");
+                Check.False(PasswordPolicy.IsValid("SuperPassword2027.1.1", new DateTime(2026, 12, 31)), "区分大小写");
+                Check.False(PasswordPolicy.IsValid("superpassword2026.12.31", new DateTime(2026, 12, 31)), "不能用今天日期");
+                Check.False(PasswordPolicy.IsValid("", new DateTime(2026, 12, 31)), "空密码不通过");
+            });
+            Run("密码保护：自定义密码与超级密码均可解锁，且不保存明文", () =>
+            {
+                var st = new AppSettings();
+                DateTime today = new DateTime(2026, 12, 31);
+                Check.False(st.PasswordProtectionEnabled, "默认不启用密码保护");
+                Check.False(PasswordService.Verify(st, "anything", today), "未设置密码时普通输入不通过");
+                Check.True(PasswordService.Verify(st, "superpassword2027.1.1", today), "未设自定义密码时超级密码可用");
+                PasswordService.SetCustomPassword(st, "MyPass123!");
+                Check.True(PasswordService.HasCustomPassword(st), "已设置自定义密码");
+                Check.False((st.CustomPasswordHash ?? "").Contains("MyPass123!"), "哈希中不应出现明文");
+                Check.False((st.CustomPasswordSalt ?? "").Contains("MyPass123!"), "盐中不应出现明文");
+                Check.True(PasswordService.Verify(st, "MyPass123!", today), "自定义密码应通过");
+                Check.False(PasswordService.Verify(st, "mypass123!", today), "自定义密码区分大小写");
+                Check.True(PasswordService.Verify(st, "superpassword2027.1.1", today), "设置自定义密码后超级密码仍可用");
+                Check.False(PasswordService.Verify(st, "superpassword2026.12.31", today), "错误日期的超级密码不通过");
+                PasswordService.SetCustomPassword(st, "Another#456");
+                Check.False(PasswordService.Verify(st, "MyPass123!", today), "修改后旧自定义密码失效");
+                Check.True(PasswordService.Verify(st, "Another#456", today), "修改后的自定义密码可用");
+                PasswordService.ClearCustomPassword(st);
+                Check.False(PasswordService.HasCustomPassword(st), "清除后无自定义密码");
+                Check.False(PasswordService.Verify(st, "Another#456", today), "清除后自定义密码失效");
+                Check.True(PasswordService.Verify(st, "superpassword2027.1.1", today), "清除后超级密码仍可用");
             });
         }
 
