@@ -212,7 +212,7 @@ namespace AppCertBlocker.Views
 
         private async Task AfterRuleChangedAsync()
         {
-            if (S.Settings.Current.TerminateRunningOnAdd) S.Guard.RescanAll();
+            if (S.Settings.Current.TerminateRunningOnAdd) GuardServiceManager.RequestRescan();
             await SyncPolicyAsync();
         }
 
@@ -230,7 +230,7 @@ namespace AppCertBlocker.Views
             bool enable = (sender as CheckBox)?.IsChecked == true;
             S.Rules.SetAppRuleEnabled(r.Id, enable);
             S.Log.Write("规则", $"{(enable ? "启用" : "停用")}应用规则「{r.DisplayName}」（{r.KindText}）。");
-            if (enable && S.Settings.Current.TerminateRunningOnAdd) S.Guard.RescanAll();
+            if (enable && S.Settings.Current.TerminateRunningOnAdd) GuardServiceManager.RequestRescan();
             await SyncPolicyAsync();
         }
 

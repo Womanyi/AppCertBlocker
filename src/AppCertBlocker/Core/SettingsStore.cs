@@ -31,5 +31,12 @@ namespace AppCertBlocker.Core
         {
             lock (_lock) JsonFile.Save(_path, Current);
         }
+
+        /// <summary>原地重新读取设置文件（供后台服务热加载）。</summary>
+        public void Reload()
+        {
+            lock (_lock) Current = JsonFile.Load(_path, () => new AppSettings());
+            try { Changed?.Invoke(); } catch { }
+        }
     }
 }

@@ -77,12 +77,10 @@ namespace AppCertBlocker.Models
         public bool KillOnDetect { get; set; } = true;
         /// <summary>添加规则后，是否立即扫描并结束正在运行的相关进程。</summary>
         public bool TerminateRunningOnAdd { get; set; } = true;
-        /// <summary>是否显示通知区域（托盘）图标。关闭后窗口关闭即退出。</summary>
-        public bool ShowTrayIcon { get; set; } = true;
+        /// <summary>是否显示通知区域（托盘）图标。默认不显示（守护由后台服务承担），界面关闭即退出、服务继续工作。</summary>
+        public bool ShowTrayIcon { get; set; } = false;
         /// <summary>关闭主窗口时是否最小化到托盘（托盘图标隐藏时无效）。</summary>
         public bool MinimizeToTray { get; set; } = true;
-        /// <summary>随 Windows 启动（登录时自动运行守护）。</summary>
-        public bool StartWithWindows { get; set; } = true;
         /// <summary>启动时最小化到托盘。</summary>
         public bool StartMinimized { get; set; } = true;
         /// <summary>系统策略层（软件限制策略 SRP）开关。</summary>

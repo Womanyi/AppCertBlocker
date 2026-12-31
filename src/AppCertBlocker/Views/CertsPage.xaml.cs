@@ -146,7 +146,7 @@ namespace AppCertBlocker.Views
                 return;
             }
             S.Log.Write("证书", $"添加证书黑名单「{rule.DisplayName}」：{rule.Subject}；SHA1 指纹 {thumb}；" + (addedToStore ? "已加入「不受信任的证书」存储。" : "该证书此前已在「不受信任的证书」存储中。"));
-            if (S.Settings.Current.TerminateRunningOnAdd) S.Guard.RescanAll();
+            if (S.Settings.Current.TerminateRunningOnAdd) GuardServiceManager.RequestRescan();
             await SyncPolicyAsync();
         }
 
@@ -181,7 +181,7 @@ namespace AppCertBlocker.Views
             }
             S.Rules.SetCertRuleEnabled(rule.Id, enable);
             S.Log.Write("证书", $"{(enable ? "启用" : "停用")}证书规则「{rule.DisplayName}」。");
-            if (enable && S.Settings.Current.TerminateRunningOnAdd) S.Guard.RescanAll();
+            if (enable && S.Settings.Current.TerminateRunningOnAdd) GuardServiceManager.RequestRescan();
             await SyncPolicyAsync();
         }
 

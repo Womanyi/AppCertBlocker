@@ -29,13 +29,13 @@
             <Border Style="{StaticResource Card}" Margin="0,0,0,14">
                 <StackPanel>
                     <TextBlock Text="运行保护" FontSize="15" FontWeight="SemiBold" />
-                    <TextBlock Style="{StaticResource SettingDesc}" Margin="0,5,0,14" Text="守护层通过用户态轮询实时拦截命中规则的新进程；系统策略层写入 Windows 软件限制策略（SRP），由系统在加载阶段阻止。" />
+                    <TextBlock Style="{StaticResource SettingDesc}" Margin="0,5,0,14" Text="守护引擎在后台 Windows 服务中轮询并拦截命中规则的新进程；系统策略层写入 Windows 软件限制策略（SRP），由系统在加载阶段阻止。" />
 
                     <Grid Style="{StaticResource Row}">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <StackPanel>
                             <TextBlock Style="{StaticResource SettingTitle}" Text="守护引擎（实时拦截）" />
-                            <TextBlock Style="{StaticResource SettingDesc}" Text="大约每 0.6 秒扫描一次新进程，命中规则后结束它并记录日志" />
+                            <TextBlock Style="{StaticResource SettingDesc}" Text="后台服务大约每 0.6 秒扫描一次新进程，命中规则后结束它并记录日志" />
                         </StackPanel>
                         <CheckBox x:Name="SwitchGuard" Grid.Column="1" Style="{StaticResource Switch}" Click="Guard_Click" VerticalAlignment="Center" />
                     </Grid>
@@ -57,15 +57,28 @@
                         </StackPanel>
                         <CheckBox x:Name="SwitchTerminate" Grid.Column="1" Style="{StaticResource Switch}" Click="Terminate_Click" VerticalAlignment="Center" />
                     </Grid>
-                    <Border Style="{StaticResource Divider}" />
-                    <Grid Margin="0,0,0,0">
+                </StackPanel>
+            </Border>
+
+            <!-- 后台守护服务 -->
+            <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="后台守护服务（开机自启）" FontSize="15" FontWeight="SemiBold" />
+                    <TextBlock Style="{StaticResource SettingDesc}" Margin="0,5,0,14"
+                               Text="守护引擎作为 Windows 服务 AppCertBlockerSvc 运行：开机自动启动，不需要登录界面、托盘图标或打开主窗口。关闭本界面后守护服务继续工作；修改规则与设置后服务会自动重新加载。安装/卸载服务需要管理员权限；服务指向当前程序位置，移动程序后请重新执行「安装并启动服务」。" />
+                    <Grid Style="{StaticResource Row}">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Style="{StaticResource SettingTitle}" Text="随 Windows 启动（登录时自动运行守护）" />
-                            <TextBlock Style="{StaticResource SettingDesc}" Text="写入 HKLM 的 Run 项，以 --minimized 参数启动" />
+                            <TextBlock Style="{StaticResource SettingTitle}" Text="服务状态" />
+                            <TextBlock x:Name="ServiceStatusText" Style="{StaticResource SettingDesc}" Text="正在查询…" />
                         </StackPanel>
-                        <CheckBox x:Name="SwitchStartup" Grid.Column="1" Style="{StaticResource Switch}" Click="Startup_Click" VerticalAlignment="Center" />
                     </Grid>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Style="{StaticResource PrimaryButton}" Click="ServiceInstall_Click" Content="安装并启动服务" />
+                        <Button Style="{StaticResource GhostButton}" Margin="10,0,0,0" Click="ServiceStart_Click" Content="启动服务" />
+                        <Button Style="{StaticResource GhostButton}" Margin="10,0,0,0" Click="ServiceStop_Click" Content="停止服务" />
+                        <Button Style="{StaticResource GhostButton}" Margin="10,0,0,0" Click="ServiceRemove_Click" Content="卸载服务" />
+                    </StackPanel>
                 </StackPanel>
             </Border>
 
@@ -93,13 +106,13 @@
             <Border Style="{StaticResource Card}" Margin="0,0,0,14">
                 <StackPanel>
                     <TextBlock Text="界面与托盘" FontSize="15" FontWeight="SemiBold" />
-                    <TextBlock Style="{StaticResource SettingDesc}" Margin="0,5,0,14" Text="「托盘图标」可单独关闭：关闭后不创建通知区域图标，关闭主窗口即退出程序（下一次登录仍会按开机自启设置运行守护）。" />
+                    <TextBlock Style="{StaticResource SettingDesc}" Margin="0,5,0,14" Text="托盘图标默认隐藏：不显示通知区域图标；关闭主窗口只退出配置界面，后台守护服务继续运行。" />
 
                     <Grid Style="{StaticResource Row}">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <StackPanel>
                             <TextBlock Style="{StaticResource SettingTitle}" Text="显示托盘图标" />
-                            <TextBlock Style="{StaticResource SettingDesc}" Text="关闭后不显示通知区域图标，关闭窗口即退出" />
+                            <TextBlock Style="{StaticResource SettingDesc}" Text="默认关闭。开启后才会显示通知区域图标（可最小化到托盘）" />
                         </StackPanel>
                         <CheckBox x:Name="SwitchTray" Grid.Column="1" Style="{StaticResource Switch}" Click="Tray_Click" VerticalAlignment="Center" />
                     </Grid>
@@ -153,7 +166,7 @@
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                     <Image Source="/Resources/app.png" Width="58" Height="58" VerticalAlignment="Top" />
                     <StackPanel Grid.Column="1" Margin="14,0,0,0">
-                        <TextBlock Text="AppCertBlocker 1.0.0" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="AppCertBlocker 1.0.1" FontSize="15" FontWeight="SemiBold" />
                         <TextBlock Text="应用与证书黑名单管理器 · 免费开源软件" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,3,0,0" />
                         <TextBlock FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,6,0,0" Text="作者：ManYi（LuLu） · womanyi2023@outlook.com" />
                         <TextBlock FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,2,0,0" Text="许可证：GNU GPL-3.0 · 无遥测、无联网上传" />

@@ -125,6 +125,22 @@ namespace AppCertBlocker.Core
             lock (_lock) JsonFile.Save(destination, _db);
         }
 
+        /// <summary>原地重新读取规则文件（供后台服务热加载，不更换存储对象）。</summary>
+        public void Reload()
+        {
+            RuleDatabase fresh = JsonFile.Load(_path, () => new RuleDatabase());
+            fresh.AppRules ??= new List<AppRule>();
+            fresh.CertRules ??= new List<CertRule>();
+            lock (_lock)
+            {
+                _db.AppRules.Clear();
+                _db.AppRules.AddRange(fresh.AppRules);
+                _db.CertRules.Clear();
+                _db.CertRules.AddRange(fresh.CertRules);
+            }
+            RaiseChanged();
+        }
+
         /// <summary>从导出的 JSON 合并规则（按值去重，跳过非法/受保护的条目）。</summary>
         public (int addedApps, int addedCerts, int skipped) ImportFrom(string source)
         {

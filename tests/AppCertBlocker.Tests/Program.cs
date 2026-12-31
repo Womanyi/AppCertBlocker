@@ -126,7 +126,8 @@ namespace AppCertBlocker.Tests
                 string path = Path.Combine(root, "settings.json");
                 var s = new SettingsStore(path);
                 Check.True(s.Current.StartMinimized, "默认启动时最小化");
-                Check.True(s.Current.ShowTrayIcon, "默认显示托盘");
+                Check.False(s.Current.ShowTrayIcon, "默认隐藏托盘图标（守护由后台服务承担）");
+                Check.True(s.Current.GuardEnabled, "默认开启守护引擎开关");
                 s.Update(x => { x.Theme = "Light"; x.GuardEnabled = false; x.AgreementAccepted = true; });
                 var s2 = new SettingsStore(path);
                 Check.Equal("Light", s2.Current.Theme);

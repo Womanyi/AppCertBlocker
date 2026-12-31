@@ -83,7 +83,16 @@ namespace AppCertBlocker.Core
                 if (!_settings.Current.GuardEnabled) return;
                 var appRules = _rules.SnapshotAppRules().Where(r => r.Enabled).ToList();
                 var certRules = _rules.SnapshotCertRules().Where(r => r.Enabled).ToList();
-                if (appRules.Count == 0 && certRules.Count == 0) { _seen.Clear(); return; }
+                if (appRules.Count == 0 && certRules.Count == 0)
+                {
+                    // 即使没有规则也把当前进程记为「已见」，这样新增第一条规则时只影响之后启动的进程；
+                    // 需要结束已运行进程时由 UI 写入触发文件，服务调用 RescanAll 清空已见表。
+                    var currentOnly = new HashSet<(int, long)>();
+                    foreach (var p0 in NativeMethods.EnumerateProcesses()) currentOnly.Add((p0.Pid, p0.CreationFileTime));
+                    _seen.IntersectWith(currentOnly);
+                    foreach (var k in currentOnly) _seen.Add(k);
+                    return;
+                }
 
                 List<NativeMethods.ProcessSnapshot> procs = NativeMethods.EnumerateProcesses();
                 var current = new HashSet<(int, long)>();

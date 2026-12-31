@@ -1,12 +1,14 @@
 using System;
-using System.IO;
 using System.IO.Pipes;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace AppCertBlocker.Core
 {
-    /// <summary>单实例：再次启动时唤醒已运行窗口，而不是开第二个。</summary>
+    /// <summary>
+    /// 单实例：再次启动时通过命名管道唤醒已运行的主窗口，而不是开第二个。
+    /// 同时用互斥体做快速判断；若互斥体存在但没有任何实例在监听（残留句柄），则继续作为监听实例启动。
+    /// </summary>
     public sealed class SingleInstance : IDisposable
     {
         private const string MutexName = "Global\\AppCertBlocker.SingleInstance";
@@ -23,31 +25,33 @@ namespace AppCertBlocker.Core
             {
                 _mutex = new Mutex(true, MutexName, out bool createdNew);
                 _owns = createdNew;
+                if (!createdNew)
+                {
+                    // 有同名互斥体：可能是另一个真实实例，也可能只是残留句柄。
+                    if (SignalExisting()) return false; // 有实例在监听 → 唤醒它并退出
+                    _owns = false;                     // 没有实例在监听 → 忽略残留互斥体
+                }
             }
             catch
             {
-                return true; // 极端情况下不阻止启动
-            }
-            if (!_owns)
-            {
-                SignalExisting();
-                return false;
+                // 极端情况下不因互斥体错误阻止启动
             }
             _cts = new CancellationTokenSource();
             _server = Task.Run(() => ServeAsync(onActivate, _cts.Token));
             return true;
         }
 
-        private static void SignalExisting()
+        private static bool SignalExisting()
         {
             try
             {
                 using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.Out);
-                client.Connect(1200);
+                client.Connect(500);
                 client.WriteByte(1);
                 client.Flush();
+                return true;
             }
-            catch { }
+            catch { return false; }
         }
 
         private static async Task ServeAsync(Action onActivate, CancellationToken ct)

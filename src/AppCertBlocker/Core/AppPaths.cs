@@ -15,6 +15,8 @@ namespace AppCertBlocker.Core
         public static string RulesFile => Path.Combine(Root, "rules.json");
         public static string SettingsFile => Path.Combine(Root, "settings.json");
         public static string SrpStateFile => Path.Combine(Root, "srp-state.json");
+        /// <summary>UI 请求后台服务「立即重新扫描当前进程」的触发文件。</summary>
+        public static string RescanTriggerFile => Path.Combine(Root, "rescan.trigger");
         public static string LogsDir => Path.Combine(Root, "logs");
         public static string TempDir => Path.Combine(Root, "temp");
         public static string BackupDir => Path.Combine(Root, "backup");

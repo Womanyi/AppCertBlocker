@@ -1,8 +1,10 @@
 using System;
 using System.ComponentModel;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
 using AppCertBlocker.Core;
 using AppCertBlocker.Views;
 using Drawing = System.Drawing;
@@ -20,10 +22,11 @@ namespace AppCertBlocker
         private readonly WinForms.NotifyIcon _tray;
         private readonly WinForms.ContextMenuStrip _trayMenu;
         private readonly WinForms.ToolStripMenuItem _toggleGuardItem;
+        private readonly DispatcherTimer _statusTimer = new DispatcherTimer();
         private bool _exiting;
         private bool _ready;
 
-        /// <summary>以 --minimized 启动且设置了「启动时最小化到托盘」时，初始不显示主窗口。</summary>
+        /// <summary>以 --minimized 启动且设置了「显示托盘图标 + 启动时最小化到托盘」时，初始不显示主窗口。</summary>
         public bool StartHidden { get; }
 
         public MainWindow(bool minimizedArg, string? initialPage = null)
@@ -49,7 +52,6 @@ namespace AppCertBlocker
             _tray.DoubleClick += (_, __) => ShowFromTray();
 
             S.Settings.Changed += OnExternalChange;
-            S.Guard.StateChanged += OnExternalChange;
             S.Srp.StateChanged += OnExternalChange;
 
             StateChanged += (_, __) =>
@@ -60,6 +62,10 @@ namespace AppCertBlocker
                     WindowState = WindowState.Normal;
                 }
             };
+
+            _statusTimer.Interval = TimeSpan.FromSeconds(2);
+            _statusTimer.Tick += (_, __) => UpdateStatus();
+            _statusTimer.Start();
 
             PageHost.Content = _appsPage;
             UpdateTray();
@@ -101,12 +107,12 @@ namespace AppCertBlocker
                 case "logs":
                     PageHost.Content = _logsPage;
                     PageTitle.Text = "运行日志";
-                    PageSubtitle.Text = "查看守护层的拦截记录、规则变更与系统策略操作。";
+                    PageSubtitle.Text = "查看后台守护服务的拦截记录、规则变更与系统策略操作。";
                     break;
                 case "settings":
                     PageHost.Content = _settingsPage;
                     PageTitle.Text = "设置";
-                    PageSubtitle.Text = "运行保护、系统策略层、界面与托盘、数据与关于。";
+                    PageSubtitle.Text = "后台守护服务、系统策略层、界面与托盘、数据与关于。";
                     break;
                 default:
                     PageHost.Content = _appsPage;
@@ -133,18 +139,26 @@ namespace AppCertBlocker
         {
             bool show = S.Settings.Current.ShowTrayIcon;
             try { _tray.Visible = show; } catch { }
-            _toggleGuardItem.Text = S.Settings.Current.GuardEnabled ? "暂停保护" : "恢复保护";
+            bool protecting = GuardServiceManager.QueryState() == GuardServiceState.Running && S.Settings.Current.GuardEnabled;
+            _toggleGuardItem.Text = protecting ? "暂停保护" : "恢复保护";
         }
 
         private void UpdateStatus()
         {
-            bool running = S.Guard.Running && S.Settings.Current.GuardEnabled;
-            GuardDot.Fill = (Brush)FindResource(running ? "SuccessBrush" : "SubtleTextBrush");
-            GuardChipText.Text = running ? "守护运行中" : "守护已停止";
+            GuardServiceState state = GuardServiceManager.QueryState();
+            bool serviceRunning = state == GuardServiceState.Running;
+            bool protecting = serviceRunning && S.Settings.Current.GuardEnabled;
+            GuardDot.Fill = (Brush)FindResource(protecting ? "SuccessBrush" : "SubtleTextBrush");
+            GuardChipText.Text = protecting ? "后台守护运行中"
+                : serviceRunning ? "守护已暂停"
+                : state == GuardServiceState.NotInstalled ? "守护服务未安装"
+                : state == GuardServiceState.Stopped ? "守护服务已停止"
+                : "守护服务" + GuardServiceManager.Describe(state);
             PolicyChipText.Text = S.Srp.IsEnabled ? "系统策略：已启用" : "系统策略：未启用";
-            SideGuardText.Text = running ? "● 实时保护已开启" : "○ 实时保护已关闭";
-            SideGuardText.Foreground = (Brush)FindResource(running ? "SuccessBrush" : "SubtleTextBrush");
+            SideGuardText.Text = protecting ? "● 后台守护运行中" : "○ 后台守护未运行";
+            SideGuardText.Foreground = (Brush)FindResource(protecting ? "SuccessBrush" : "SubtleTextBrush");
             SidePolicyText.Text = S.Srp.IsEnabled ? "系统策略：已启用" : "系统策略：未启用";
+            try { _toggleGuardItem.Text = protecting ? "暂停保护" : "恢复保护"; } catch { }
         }
 
         public void ShowFromTray()
@@ -161,10 +175,24 @@ namespace AppCertBlocker
 
         private void ToggleGuardFromTray()
         {
-            bool turnOn = !S.Settings.Current.GuardEnabled;
-            S.Settings.Update(s => s.GuardEnabled = turnOn);
-            if (turnOn) S.Guard.Start(); else S.Guard.Stop();
-            S.Log.Write("设置", turnOn ? "已从托盘恢复保护。" : "已从托盘暂停保护。");
+            bool protecting = GuardServiceManager.QueryState() == GuardServiceState.Running && S.Settings.Current.GuardEnabled;
+            if (protecting)
+            {
+                S.Settings.Update(s => s.GuardEnabled = false);
+                S.Log.Write("设置", "已暂停守护引擎（后台服务保持运行）。");
+                Dispatcher.BeginInvoke(new Action(UpdateStatus));
+            }
+            else
+            {
+                S.Settings.Update(s => s.GuardEnabled = true);
+                Task.Run(() =>
+                {
+                    var res = GuardServiceManager.Start();
+                    S.Log.Write("服务", res.message);
+                    Dispatcher.BeginInvoke(new Action(UpdateStatus));
+                });
+                Dispatcher.BeginInvoke(new Action(UpdateStatus));
+            }
         }
 
         private void ExitFromTray()
@@ -177,8 +205,9 @@ namespace AppCertBlocker
         {
             if (_exiting) return;
             _exiting = true;
+            _statusTimer.Stop();
             try { _tray.Visible = false; } catch { }
-            try { S.Guard.Stop(); } catch { }
+            // 后台守护服务继续运行；这里只退出配置界面
             Application.Current.Shutdown();
         }
 
@@ -199,7 +228,8 @@ namespace AppCertBlocker
 
         protected override void OnClosed(EventArgs e)
         {
-            try { S.Settings.Changed -= OnExternalChange; S.Guard.StateChanged -= OnExternalChange; S.Srp.StateChanged -= OnExternalChange; } catch { }
+            _statusTimer.Stop();
+            try { S.Settings.Changed -= OnExternalChange; S.Srp.StateChanged -= OnExternalChange; } catch { }
             try { _tray.Visible = false; _tray.Dispose(); _trayMenu.Dispose(); } catch { }
             base.OnClosed(e);
         }

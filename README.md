@@ -5,7 +5,7 @@
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%201809%20~%20Windows%2011%2026H2-0078D4)
 ![Runtime](https://img.shields.io/badge/runtime-.NET%20Framework%204.7.2-512BD4)
 ![License](https://img.shields.io/badge/license-GPL--3.0-7C6CF5)
-![Version](https://img.shields.io/badge/version-1.0.0-22c55e)
+![Version](https://img.shields.io/badge/version-1.0.1-22c55e)
 
 把指定的**应用程序**或**代码签名证书**加入黑名单，阻止其运行。深色 / 浅色主题，中文界面，无联网、无遥测。
 
@@ -15,12 +15,12 @@
 
 - **应用黑名单**：按 **路径**、**文件名**、**SHA256 哈希** 添加规则；也可以从当前运行中的进程直接选择。
 - **证书黑名单**：导入 `.cer / .crt / .pem / .der / .pfx`，或从已签名的 exe / dll / msi 中提取签名者证书；拉黑/解除时同步维护「本地计算机\不受信任的证书」存储。
+- **后台守护服务（开机自启）**：守护引擎作为 Windows 服务 `AppCertBlockerSvc`（LocalSystem，启动类型「自动」）运行，不需要登录界面、托盘图标或打开主窗口；关闭配置界面后服务继续工作。界面修改规则/设置后服务会自动热加载（不重建引擎）。可在「设置 → 后台守护服务」中安装、启动、停止、卸载。每约 0.6 秒扫描新进程，命中规则后结束它并记录日志；可设置为仅记录。
 - **两层拦截**：
-  - **守护层（默认开启）**：每约 0.6 秒扫描新进程，命中规则后结束它并记录日志；可设置为仅记录。
   - **系统策略层（可选，需管理员）**：把路径规则与证书规则写入 Windows 软件限制策略（SRP），由系统在加载阶段阻止；启用前备份原状态，关闭时还原。
 - **防锁死保护**：拒绝拉黑系统关键进程、Windows 目录、系统盘根目录、Program Files 根目录以及本软件自身；守护层永不处理受保护进程。
-- **托盘**：托盘图标可以**单独关闭**（`设置 → 界面与托盘 → 显示托盘图标`）。关闭后不创建通知区域图标，关闭主窗口即退出程序。支持开机自启与启动时最小化到托盘。
-- **规则与日志**：规则 JSON 导入/导出；日志按天写入数据目录，界面保留最近 500 条。
+- **托盘**：**默认不显示托盘图标**，关闭主窗口只退出配置界面，后台服务继续守护。如需托盘（最小化到托盘 / 启动时最小化），可在 `设置 → 界面与托盘 → 显示托盘图标` 手动开启。
+- **规则与日志**：规则 JSON 导入/导出；日志按天写入数据目录，日志页每 1.5 秒从磁盘读取最近 500 条（包含后台服务的拦截记录）。
 - **用户协议与免责声明**：首次启动必须阅读并同意；关于页可随时查看。
 
 | 证书黑名单 | 设置 |
@@ -41,11 +41,12 @@
 
 可用三种形式分发：
 
-- **单文件版**：`AppCertBlocker-1.0.0-single-win-x64.exe` —— 只有这一个 exe，所有内容（图标、界面、用户协议文本）都已内嵌，不需要 `.config` 或任何附带 DLL，双击即可运行。
-- **安装包**：`AppCertBlocker-Setup-1.0.0.exe` —— 安装到 Program Files，创建开始菜单快捷方式，可通过「应用和功能」干净卸载。
-- **绿色压缩包**：`AppCertBlocker-1.0.0-win-x64-portable.7z` —— 解压后运行其中的 `AppCertBlocker.exe`。
+- **单文件版**：`AppCertBlocker-1.0.1-single-win-x64.exe` —— 只有这一个 exe，所有内容（图标、界面、用户协议文本、服务宿主）都已内嵌，不需要 `.config` 或任何附带 DLL，双击即可运行。首次启动会引导安装后台守护服务（服务指向当前 exe 位置，建议放在固定目录）。
+- **安装包**：`AppCertBlocker-Setup-1.0.1.exe` —— 安装到 Program Files，创建开始菜单快捷方式，**自动注册并启动后台守护服务**；卸载时自动停止并删除服务、解除策略并清理数据。
+- **绿色压缩包**：`AppCertBlocker-1.0.1-win-x64-portable.7z` —— 解压后运行其中的 `AppCertBlocker.exe`，首次启动引导安装服务。
 
 1. 运行单文件版 / 安装包，或解压绿色版后运行 `AppCertBlocker.exe`；首次启动请阅读并同意《用户协议与免责声明》。
+   安装包会自动安装并启动后台守护服务；单文件版 / 绿色版会在首次启动时询问是否安装服务（也可随时在 设置 → 后台守护服务 中安装）。
 2. 在「应用黑名单」点击 **添加程序**，选择要拉黑的 exe，并选择匹配方式：
    - **路径规则（推荐）**：只拦截这个位置上的这个程序；开启系统策略层后同时写入 SRP。
    - **文件名规则**：拦截所有同名程序（可能误伤，仅守护层执行）。
@@ -54,6 +55,7 @@
 3. 在「证书黑名单」导入或提取证书，即可写入「不受信任的证书」存储并由守护层拦截其签名进程。
 4. 如需系统级加载阶段拦截，在「设置」中开启 **系统策略层**（会执行 `gpupdate /force`，可能等待数秒）。
 5. 删除规则、关闭系统策略层或卸载软件都会恢复对应设置。
+6. 关闭配置界面后，后台服务（`AppCertBlockerSvc`）仍在运行并开机自启；如需彻底停止守护，请在「设置 → 后台守护服务」停止或卸载服务。
 
 命令行参数（供快捷方式 / 自动化使用）：
 
@@ -61,7 +63,10 @@
 | --- | --- |
 | `--minimized` | 启动时不显示主窗口（需开启「显示托盘图标」与「启动时最小化到托盘」） |
 | `--page=apps\|certs\|logs\|settings` | 启动后直接打开指定页面 |
-| `--cleanup-policy` | 解除本软件写入的系统策略、移除本软件加入的证书与开机自启项后退出（卸载程序会调用） |
+| `--install-service` | 安装/更新并启动后台守护服务（指向当前 exe），供安装包与自动化使用 |
+| `--remove-service` / `--start-service` / `--stop-service` | 移除 / 启动 / 停止后台守护服务 |
+| `--cleanup-policy` | 停止并移除后台守护服务、解除系统策略、移除本软件加入的证书后退出（卸载程序会调用） |
+| `--service` | 由 Windows 服务控制管理器调用，以服务方式运行守护引擎（不要手动执行） |
 
 ## 拦截方式与边界（请务必阅读）
 
@@ -78,7 +83,7 @@
 ```
 AppCertBlocker/
 ├─ src/AppCertBlocker/          WPF 主程序（.NET Framework 4.7.2，C#）
-│   ├─ Core/                    规则存储、规则匹配、证书服务、守护引擎、SRP 策略管理、日志、自启、单实例
+│   ├─ Core/                    规则存储、规则匹配、证书服务、守护引擎、SRP 策略管理、服务宿主(GuardService)、服务管理(ServiceManager)、日志、单实例
 │   ├─ Models/                  AppRule / CertRule / AppSettings / SrpState 等数据模型
 │   ├─ Views/                   应用黑名单页、证书页、日志页、设置页、协议弹窗、添加规则对话框、进程选择器
 │   ├─ Themes/                  Dark.xaml / Light.xaml
@@ -87,7 +92,7 @@ AppCertBlocker/
 ├─ installer/AppCertBlocker.iss Inno Setup 安装脚本
 ├─ tools/make-icon.ps1          用 System.Drawing 自绘应用图标
 ├─ docs/                        截图、用户协议
-├─ build/                       打包输出（安装包与 7z 绿色包）
+├─ build/                       打包输出（安装包、单文件版、7z 绿色包与 SHA256SUMS.txt）
 ├─ CHANGELOG.md / README.md / LICENSE
 ```
 
@@ -116,10 +121,12 @@ tests\AppCertBlocker.Tests\bin\Release\net472\AppCertBlocker.Tests.exe --integra
 iscc installer\AppCertBlocker.iss
 
 # 绿色包
-7z a -t7z -mx=9 build\AppCertBlocker-1.0.0-win-x64-portable.7z <发布目录>\*
+7z a -t7z -mx=9 build\AppCertBlocker-1.0.1-win-x64-portable.7z <发布目录>\*
 ```
 
-产物：`AppCertBlocker.exe`（约 180 KB）+ `AppCertBlocker.exe.config`，全部依赖均来自系统自带的 .NET Framework 4.7.2+。
+产物：`AppCertBlocker.exe`（约 210 KB，单独的 exe 即可运行，`.config` 可选），全部依赖均来自系统自带的 .NET Framework 4.7.2+ 与系统服务组件。
+
+发布流程：`dotnet build` → 复制 exe 为 `build\AppCertBlocker-1.0.1-single-win-x64.exe` → `iscc installer\AppCertBlocker.iss` → 7z 打包 → 生成 `SHA256SUMS.txt`。
 
 ## 测试
 
@@ -140,4 +147,4 @@ iscc installer\AppCertBlocker.iss
 
 项目主页：<https://github.com/Womanyi/AppCertBlocker>
 
-> 本仓库源码为 v1.0.0 发布版本；安装包、单文件版与绿色包见 [Releases](https://github.com/Womanyi/AppCertBlocker/releases)。
+> 本仓库源码为 v1.0.1 发布版本；安装包、单文件版与绿色包见 [Releases](https://github.com/Womanyi/AppCertBlocker/releases)。

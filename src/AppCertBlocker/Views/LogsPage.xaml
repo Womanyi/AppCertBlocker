@@ -12,7 +12,6 @@
             <StackPanel Orientation="Horizontal">
                 <Button Style="{StaticResource GhostButton}" Click="Refresh_Click" Content="刷新" />
                 <Button Style="{StaticResource GhostButton}" Margin="10,0,0,0" Click="OpenFolder_Click" Content="打开日志目录" />
-                <Button Style="{StaticResource GhostButton}" Margin="10,0,0,0" Click="Clear_Click" Content="清空显示" />
             </StackPanel>
             <TextBlock x:Name="CountText" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" />
         </Grid>
@@ -49,6 +48,6 @@
         </Border>
 
         <TextBlock Grid.Row="2" Margin="2,12,0,0" FontSize="11.5" Foreground="{DynamicResource SubtleTextBrush}" TextWrapping="Wrap"
-                   Text="日志在内存中保留最近 500 条，并按天追加写入数据目录下的 logs 文件夹。点击「清空显示」只会清空内存中的列表，不会删除磁盘日志文件。" />
+                   Text="日志由后台守护服务与配置界面共同写入数据目录下的 logs 文件夹（按天一个文件）。此处显示最近 500 条记录，包含服务端的拦截日志；页面每 1.5 秒自动刷新。" />
     </Grid>
 </UserControl>

@@ -7,7 +7,7 @@ namespace AppCertBlocker
     {
         public const string Name = "AppCertBlocker";
         public const string DisplayName = "应用与证书黑名单管理器";
-        public const string Version = "1.0.0";
+        public const string Version = "1.0.1";
         public const string Author = "ManYi（LuLu）";
         public const string Email = "womanyi2023@outlook.com";
         public const string License = "GNU GPL-3.0";

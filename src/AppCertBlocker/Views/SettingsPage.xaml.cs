@@ -50,7 +50,6 @@ namespace AppCertBlocker.Views
                 SwitchGuard.IsChecked = st.GuardEnabled;
                 SwitchKill.IsChecked = st.KillOnDetect;
                 SwitchTerminate.IsChecked = st.TerminateRunningOnAdd;
-                SwitchStartup.IsChecked = st.StartWithWindows;
                 SwitchPolicy.IsChecked = S.Srp.IsEnabled;
                 SwitchTray.IsChecked = st.ShowTrayIcon;
                 SwitchMinTray.IsChecked = st.MinimizeToTray;
@@ -63,6 +62,11 @@ namespace AppCertBlocker.Views
                     : "当前状态：未启用。开启后会把已启用的路径规则与证书规则写入系统策略。";
                 DataPathText.Text = "数据目录：" + AppPaths.Root;
                 RepoLink.NavigateUri = new Uri(AppInfo.RepoUrl);
+                GuardServiceState svc = GuardServiceManager.QueryState();
+                string svcText = GuardServiceManager.Describe(svc) + "（服务名 " + GuardServiceManager.ServiceName + "，开机自启）";
+                if (svc == GuardServiceState.Running && !st.GuardEnabled) svcText = "运行中，但守护引擎开关为关闭，当前不扫描";
+                if (svc == GuardServiceState.NotInstalled) svcText = "未安装。点击「安装并启动服务」后，守护将在后台以 Windows 服务运行并开机自启";
+                ServiceStatusText.Text = svcText;
             }
             finally { _loading = false; }
         }
@@ -72,8 +76,7 @@ namespace AppCertBlocker.Views
             if (_loading) return;
             bool on = SwitchGuard.IsChecked == true;
             S.Settings.Update(s => s.GuardEnabled = on);
-            if (on) S.Guard.Start(); else S.Guard.Stop();
-            S.Log.Write("设置", on ? "已开启守护引擎。" : "已关闭守护引擎。");
+            S.Log.Write("设置", on ? "已开启守护引擎（后台服务会在大约 1 秒内应用）。" : "已关闭守护引擎（后台服务保持运行，但不再扫描进程）。");
         }
 
         private void Kill_Click(object sender, RoutedEventArgs e)
@@ -92,13 +95,48 @@ namespace AppCertBlocker.Views
             S.Log.Write("设置", on ? "添加规则后会立即结束正在运行的匹配进程。" : "添加规则后不会结束已运行的匹配进程。");
         }
 
-        private void Startup_Click(object sender, RoutedEventArgs e)
+        private async void ServiceInstall_Click(object sender, RoutedEventArgs e)
         {
-            if (_loading) return;
-            bool on = SwitchStartup.IsChecked == true;
-            S.Settings.Update(s => s.StartWithWindows = on);
-            S.Startup.Apply(on);
-            S.Log.Write("设置", on ? "已开启随 Windows 启动。" : "已关闭随 Windows 启动。");
+            var confirm = MessageBox.Show(Window.GetWindow(this),
+                "将安装（或更新）并启动后台守护服务：\n\n" +
+                "服务名：" + GuardServiceManager.ServiceName + "\n" +
+                "启动方式：开机自动启动（LocalSystem）\n" +
+                "程序路径：" + Compat.ExecutablePath() + " --service\n\n" +
+                "确定继续吗？",
+                "安装并启动后台守护服务", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (confirm != MessageBoxResult.Yes) { LoadState(); return; }
+            var res = await Task.Run(() => GuardServiceManager.InstallOrUpdateAndStart());
+            S.Log.Write("服务", res.message);
+            if (!res.ok) MessageBox.Show(Window.GetWindow(this), res.message, "后台守护服务", MessageBoxButton.OK, MessageBoxImage.Warning);
+            LoadState();
+        }
+
+        private async void ServiceStart_Click(object sender, RoutedEventArgs e)
+        {
+            var res = await Task.Run(() => GuardServiceManager.Start());
+            S.Log.Write("服务", res.message);
+            if (!res.ok) MessageBox.Show(Window.GetWindow(this), res.message, "后台守护服务", MessageBoxButton.OK, MessageBoxImage.Warning);
+            LoadState();
+        }
+
+        private async void ServiceStop_Click(object sender, RoutedEventArgs e)
+        {
+            var res = await Task.Run(() => GuardServiceManager.Stop());
+            S.Log.Write("服务", res.message);
+            if (!res.ok) MessageBox.Show(Window.GetWindow(this), res.message, "后台守护服务", MessageBoxButton.OK, MessageBoxImage.Warning);
+            LoadState();
+        }
+
+        private async void ServiceRemove_Click(object sender, RoutedEventArgs e)
+        {
+            var confirm = MessageBox.Show(Window.GetWindow(this),
+                "将停止并卸载后台守护服务 AppCertBlockerSvc。\n\n卸载后本软件不再进行后台实时拦截（系统策略层若已启用仍由 Windows 执行）。\n\n确定卸载服务吗？",
+                "卸载后台守护服务", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (confirm != MessageBoxResult.Yes) { LoadState(); return; }
+            var res = await Task.Run(() => GuardServiceManager.Remove());
+            S.Log.Write("服务", res.message);
+            if (!res.ok) MessageBox.Show(Window.GetWindow(this), res.message, "后台守护服务", MessageBoxButton.OK, MessageBoxImage.Warning);
+            LoadState();
         }
 
         private async void Policy_Click(object sender, RoutedEventArgs e)
@@ -208,7 +246,7 @@ namespace AppCertBlocker.Views
                 MessageBox.Show(Window.GetWindow(this),
                     $"导入完成：\n新增应用规则 {addedApps} 条\n新增证书规则 {addedCerts} 条\n跳过 {skipped} 条（重复、无效或受保护）",
                     "AppCertBlocker", MessageBoxButton.OK, MessageBoxImage.Information);
-                if (S.Settings.Current.TerminateRunningOnAdd) S.Guard.RescanAll();
+                if (S.Settings.Current.TerminateRunningOnAdd) GuardServiceManager.RequestRescan();
                 if (S.Srp.IsEnabled)
                 {
                     var result = await Task.Run(() => S.Srp.Sync());
