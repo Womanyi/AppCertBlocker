@@ -5,7 +5,7 @@
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%201809%20~%20Windows%2011%2026H2-0078D4)
 ![Runtime](https://img.shields.io/badge/runtime-.NET%20Framework%204.7.2-512BD4)
 ![License](https://img.shields.io/badge/license-GPL--3.0-7C6CF5)
-![Version](https://img.shields.io/badge/version-1.0.2-22c55e)
+![Version](https://img.shields.io/badge/version-1.0.3-22c55e)
 
 把指定的**应用程序**或**代码签名证书**加入黑名单，阻止其运行。深色 / 浅色主题，中文界面，无联网、无遥测。
 
@@ -14,13 +14,14 @@
 ## 功能特性
 
 - **应用黑名单**：按 **路径**、**文件名**、**SHA256 哈希** 添加规则；也可以从当前运行中的进程直接选择。
-- **证书黑名单**：导入 `.cer / .crt / .pem / .der / .pfx`，或从已签名的 exe / dll / msi 中提取签名者证书；拉黑/解除时同步维护「本地计算机\不受信任的证书」存储。
+- **证书黑名单**：导入 `.cer / .crt / .pem / .der / .pfx`，或从已签名的 exe / dll / msi 中提取签名者证书；拉黑/解除时同步维护「本地计算机\不受信任的证书」存储。**「导入证书」与「从程序中提取证书」的文件选择器都支持直接选择可执行文件**（`.exe / .dll / .msi / .sys / .scr / .com / .ps1 / .cab`），选中可执行文件时自动提取其签名者证书；「添加程序」支持 `.exe / .com / .bat / .cmd / .msi / .scr / .ps1 / .vbs` 及所有文件。
 - **后台守护服务（开机自启）**：守护引擎作为 Windows 服务 `AppCertBlockerSvc`（LocalSystem，启动类型「自动」）运行，不需要登录界面、托盘图标或打开主窗口；关闭配置界面后服务继续工作。界面修改规则/设置后服务会自动热加载（不重建引擎）。可在「设置 → 后台守护服务」中安装、启动、停止、卸载。每约 0.6 秒扫描新进程，命中规则后结束它并记录日志；可设置为仅记录。
 - **两层拦截**：
   - **系统策略层（可选，需管理员）**：把路径规则与证书规则写入 Windows 软件限制策略（SRP），由系统在加载阶段阻止；启用前备份原状态，关闭时还原。
 - **防锁死保护**：拒绝拉黑系统关键进程、Windows 目录、系统盘根目录、Program Files 根目录以及本软件自身；守护层永不处理受保护进程。
 - **托盘**：**默认不显示托盘图标**，关闭主窗口只退出配置界面，后台服务继续守护。如需托盘（最小化到托盘 / 启动时最小化），可在 `设置 → 界面与托盘 → 显示托盘图标` 手动开启。
 - **规则与日志**：规则 JSON 导入/导出；日志按天写入数据目录，日志页每 1.5 秒从磁盘读取最近 500 条（包含后台服务的拦截记录）。
+- **导入 / 导出**：「应用黑名单」「证书黑名单」「设置 → 数据与规则」都有「导入规则… / 导出规则…」，导出的同一个 JSON 同时包含应用规则与证书规则（可备份 / 跨机迁移）；日志页有「导出日志…」（UTF-8 文本）。导入会自动跳过重复 / 无效 / 受保护的条目，启用密码保护时会要求再次验证密码。
 - **密码保护（默认关闭，默认不带密码）**：可在 `设置 → 安全（密码保护）` 开启并设置**自定义密码**。开启后，**每次启动软件、从托盘或最小化恢复、再次运行本程序打开界面时**都要输入密码才能查看与操作；**删除 / 停用规则、关闭守护引擎、解除系统策略层、停止 / 卸载守护服务、关闭密码保护、修改 / 清除自定义密码、导入规则**等敏感操作会**再次要求输入密码**。设置自定义密码后，**自定义密码与超级密码均可用于解锁**（敏感操作验证同样两者通用）；自定义密码以 PBKDF2-SHA256 加盐哈希保存（不保存明文）。程序界面不显示任何超级密码提示，密码组成与提示只写在本文档中。
 - **用户协议与免责声明**：首次启动必须阅读并同意；关于页可随时查看。
 
@@ -55,9 +56,9 @@
 
 可用三种形式分发：
 
-- **单文件版**：`AppCertBlocker-1.0.2-single-win-x64.exe` —— 只有这一个 exe，所有内容（图标、界面、用户协议文本、服务宿主）都已内嵌，不需要 `.config` 或任何附带 DLL，双击即可运行。首次启动会引导安装后台守护服务（服务指向当前 exe 位置，建议放在固定目录）。
-- **安装包**：`AppCertBlocker-Setup-1.0.2.exe` —— 安装到 Program Files，创建开始菜单快捷方式，**自动注册并启动后台守护服务**；卸载时自动停止并删除服务、解除策略并清理数据。
-- **绿色压缩包**：`AppCertBlocker-1.0.2-win-x64-portable.7z` —— 解压后运行其中的 `AppCertBlocker.exe`，首次启动引导安装服务。
+- **单文件版**：`AppCertBlocker-1.0.3-single-win-x64.exe` —— 只有这一个 exe，所有内容（图标、界面、用户协议文本、服务宿主）都已内嵌，不需要 `.config` 或任何附带 DLL，双击即可运行。首次启动会引导安装后台守护服务（服务指向当前 exe 位置，建议放在固定目录）。
+- **安装包**：`AppCertBlocker-Setup-1.0.3.exe` —— 安装到 Program Files，创建开始菜单快捷方式，**自动注册并启动后台守护服务**；卸载时自动停止并删除服务、解除策略并清理数据。
+- **绿色压缩包**：`AppCertBlocker-1.0.3-win-x64-portable.7z` —— 解压后运行其中的 `AppCertBlocker.exe`，首次启动引导安装服务。
 
 1. 运行单文件版 / 安装包，或解压绿色版后运行 `AppCertBlocker.exe`；首次启动请阅读并同意《用户协议与免责声明》。
    安装包会自动安装并启动后台守护服务；单文件版 / 绿色版会在首次启动时询问是否安装服务（也可随时在 设置 → 后台守护服务 中安装）。
@@ -136,18 +137,18 @@ tests\AppCertBlocker.Tests\bin\Release\net472\AppCertBlocker.Tests.exe --integra
 iscc installer\AppCertBlocker.iss
 
 # 绿色包
-7z a -t7z -mx=9 build\AppCertBlocker-1.0.2-win-x64-portable.7z <发布目录>\*
+7z a -t7z -mx=9 build\AppCertBlocker-1.0.3-win-x64-portable.7z <发布目录>\*
 ```
 
 产物：`AppCertBlocker.exe`（约 210 KB，单独的 exe 即可运行，`.config` 可选），全部依赖均来自系统自带的 .NET Framework 4.7.2+ 与系统服务组件。
 
-发布流程：`dotnet build` → 复制 exe 为 `build\AppCertBlocker-1.0.2-single-win-x64.exe` → `iscc installer\AppCertBlocker.iss` → 7z 打包 → 生成 `SHA256SUMS.txt`。
+发布流程：`dotnet build` → 复制 exe 为 `build\AppCertBlocker-1.0.3-single-win-x64.exe` → `iscc installer\AppCertBlocker.iss` → 7z 打包 → 生成 `SHA256SUMS.txt`。
 
 ## 测试
 
-- 单元测试：13 项，覆盖路径 / 文件名 / SHA256 / 证书指纹匹配、受保护进程与目录、规则存储往返与导入导出、设置持久化、SrpState JSON 往返、自签证书 PEM / DER / 规则往返、日志、程序摘要、超级密码日期规则（跨月 / 跨年 / 闰年 / 大小写 / 补零拒绝）、密码保护（默认关闭、自定义密码哈希与校验、自定义密码与超级密码均可解锁、修改与清除）。
+- 单元测试：14 项，覆盖路径 / 文件名 / SHA256 / 证书指纹匹配、受保护进程与目录、规则存储往返与导入导出、设置持久化、SrpState JSON 往返、自签证书 PEM / DER / 规则往返、日志、程序摘要、超级密码日期规则（跨月 / 跨年 / 闰年 / 大小写 / 补零拒绝）、密码保护（默认关闭、自定义密码哈希与校验、自定义密码与超级密码均可解锁、修改与清除）、可执行文件类型识别（exe/dll/msi/sys/scr/com/ps1/cab）。
 - 集成测试（`--integration`）：6 项，真实写入 SRP 路径规则、证书规则并验证系统拦截、解除后恢复；验证守护层仅记录模式与结束命中 SHA256 规则的进程。
-- 发布前本机运行结果：**19 / 19 通过**（Windows 11 Build 26300）。集成测试需要管理员权限；没有测试夹具时会自动跳过。
+- 发布前本机运行结果：**20 / 20 通过**（Windows 11 Build 26300）。集成测试需要管理员权限；没有测试夹具时会自动跳过。
 
 ## 开源与致谢
 
@@ -162,4 +163,4 @@ iscc installer\AppCertBlocker.iss
 
 项目主页：<https://github.com/Womanyi/AppCertBlocker>
 
-> 本仓库源码为 v1.0.2 发布版本；安装包、单文件版与绿色包见 [Releases](https://github.com/Womanyi/AppCertBlocker/releases)。
+> 本仓库源码为 v1.0.3 发布版本；安装包、单文件版与绿色包见 [Releases](https://github.com/Womanyi/AppCertBlocker/releases)。

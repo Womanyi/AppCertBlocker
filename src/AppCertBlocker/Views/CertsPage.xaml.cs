@@ -91,10 +91,22 @@ namespace AppCertBlocker.Views
         {
             var dlg = new OpenFileDialog
             {
-                Title = "选择证书文件",
-                Filter = "证书文件 (*.cer;*.crt;*.pem;*.der;*.pfx;*.p12)|*.cer;*.crt;*.pem;*.der;*.pfx;*.p12|所有文件 (*.*)|*.*"
+                Title = "选择证书或可执行文件",
+                Filter = "证书或可执行文件 (*.cer;*.crt;*.pem;*.der;*.pfx;*.p12;*.exe;*.dll;*.msi;*.sys;*.scr)|*.cer;*.crt;*.pem;*.der;*.pfx;*.p12;*.exe;*.dll;*.msi;*.sys;*.scr|证书文件 (*.cer;*.crt;*.pem;*.der;*.pfx;*.p12)|*.cer;*.crt;*.pem;*.der;*.pfx;*.p12|可执行文件 (*.exe;*.dll;*.msi;*.sys;*.scr)|*.exe;*.dll;*.msi;*.sys;*.scr|所有文件 (*.*)|*.*"
             };
             if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
+            if (CertificateService.IsExecutableFile(dlg.FileName))
+            {
+                X509Certificate2? extracted = CertificateService.TryExtractSigner(dlg.FileName);
+                if (extracted == null)
+                {
+                    MessageBox.Show(Window.GetWindow(this), "无法从该可执行文件提取签名者证书（可能未签名，或使用目录签名）。", "导入证书", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                try { AddCertificate(extracted, dlg.FileName, System.IO.Path.GetFileName(dlg.FileName)); }
+                finally { extracted.Dispose(); }
+                return;
+            }
             try
             {
                 X509Certificate2 cert = CertificateService.LoadCertificate(dlg.FileName);
@@ -107,12 +119,22 @@ namespace AppCertBlocker.Views
             }
         }
 
+        private async void ImportRules_Click(object sender, RoutedEventArgs e)
+        {
+            await RulesTransfer.ImportAsync(Window.GetWindow(this));
+        }
+
+        private void ExportRules_Click(object sender, RoutedEventArgs e)
+        {
+            RulesTransfer.Export(Window.GetWindow(this));
+        }
+
         private void ExtractCert_Click(object sender, RoutedEventArgs e)
         {
             var dlg = new OpenFileDialog
             {
                 Title = "选择已签名的程序以提取签名者证书",
-                Filter = "可执行文件 (*.exe;*.dll;*.msi;*.sys;*.ps1;*.cab)|*.exe;*.dll;*.msi;*.sys;*.ps1;*.cab|所有文件 (*.*)|*.*"
+                Filter = "可执行文件 (*.exe;*.dll;*.msi;*.sys;*.scr;*.com;*.ps1;*.cab)|*.exe;*.dll;*.msi;*.sys;*.scr;*.com;*.ps1;*.cab|所有文件 (*.*)|*.*"
             };
             if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
             X509Certificate2? cert = CertificateService.TryExtractSigner(dlg.FileName);

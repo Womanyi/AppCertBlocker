@@ -89,13 +89,23 @@ namespace AppCertBlocker.Views
             ApplyFilter();
         }
 
+        private async void Import_Click(object sender, RoutedEventArgs e)
+        {
+            await RulesTransfer.ImportAsync(Window.GetWindow(this));
+        }
+
+        private void Export_Click(object sender, RoutedEventArgs e)
+        {
+            RulesTransfer.Export(Window.GetWindow(this));
+        }
+
         private async void Add_Click(object sender, RoutedEventArgs e)
         {
             var dlg = new OpenFileDialog
             {
                 Title = "选择要拉黑的程序",
                 Multiselect = true,
-                Filter = "可执行文件 (*.exe;*.com;*.bat;*.cmd;*.msi;*.scr)|*.exe;*.com;*.bat;*.cmd;*.msi;*.scr|所有文件 (*.*)|*.*"
+                Filter = "可执行文件 (*.exe;*.com;*.bat;*.cmd;*.msi;*.scr;*.ps1;*.vbs)|*.exe;*.com;*.bat;*.cmd;*.msi;*.scr;*.ps1;*.vbs|所有文件 (*.*)|*.*"
             };
             if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
             foreach (string file in dlg.FileNames)

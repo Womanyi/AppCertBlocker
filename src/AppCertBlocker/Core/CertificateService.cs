@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -14,6 +15,17 @@ namespace AppCertBlocker.Core
     public static class CertificateService
     {
         private const string PolicyCertSubKey = @"SOFTWARE\Policies\Microsoft\SystemCertificates\Disallowed\Certificates\";
+
+        private static readonly HashSet<string> ExecutableExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ".exe", ".dll", ".msi", ".sys", ".scr", ".com", ".ps1", ".cab"
+        };
+
+        /// <summary>是否是可执行文件 / 可提取签名者证书的文件类型（exe、dll、msi、sys、scr、com、ps1、cab）。</summary>
+        public static bool IsExecutableFile(string path)
+        {
+            return !string.IsNullOrEmpty(path) && ExecutableExtensions.Contains(Path.GetExtension(path));
+        }
 
         /// <summary>从 .cer/.crt/.der/.pem/.pfx/.p12 读取证书（只取证书，不保存私钥）。</summary>
         public static X509Certificate2 LoadCertificate(string path, string? password = null)

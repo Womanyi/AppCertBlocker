@@ -12,6 +12,8 @@
             <StackPanel Orientation="Horizontal">
                 <Button Style="{StaticResource PrimaryButton}" Click="ImportCert_Click" Content="＋ 导入证书" />
                 <Button Style="{StaticResource GhostButton}" Margin="10,0,0,0" Click="ExtractCert_Click" Content="从程序中提取证书" />
+                <Button Style="{StaticResource GhostButton}" Margin="10,0,0,0" Click="ImportRules_Click" Content="导入规则…" />
+                <Button Style="{StaticResource GhostButton}" Margin="10,0,0,0" Click="ExportRules_Click" Content="导出规则…" />
             </StackPanel>
             <TextBlock x:Name="CountText" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" />
         </Grid>

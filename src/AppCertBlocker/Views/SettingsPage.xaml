@@ -204,7 +204,7 @@
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                     <Image Source="/Resources/app.png" Width="58" Height="58" VerticalAlignment="Top" />
                     <StackPanel Grid.Column="1" Margin="14,0,0,0">
-                            <TextBlock Text="AppCertBlocker 1.0.2" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="AppCertBlocker 1.0.3" FontSize="15" FontWeight="SemiBold" />
                         <TextBlock Text="应用与证书黑名单管理器 · 免费开源软件" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,3,0,0" />
                         <TextBlock FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,6,0,0" Text="作者：ManYi（LuLu） · womanyi2023@outlook.com" />
                         <TextBlock FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,2,0,0" Text="许可证：GNU GPL-3.0 · 无遥测、无联网上传" />

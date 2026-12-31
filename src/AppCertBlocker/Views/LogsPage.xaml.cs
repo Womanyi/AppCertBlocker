@@ -34,6 +34,30 @@ namespace AppCertBlocker.Views
 
         private void Refresh_Click(object sender, RoutedEventArgs e) => Refresh();
 
+        private void ExportLog_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = "导出日志",
+                Filter = "文本文件 (*.txt)|*.txt|所有文件 (*.*)|*.*",
+                FileName = "AppCertBlocker-logs-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".txt"
+            };
+            if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
+            try
+            {
+                var entries = S.Log.ReadRecentFromFiles(500);
+                var sb = new System.Text.StringBuilder();
+                foreach (var en in entries) sb.AppendLine(en.LineText);
+                System.IO.File.WriteAllText(dlg.FileName, sb.ToString(), new System.Text.UTF8Encoding(false));
+                S.Log.Write("系统", "已导出日志到：" + dlg.FileName);
+                MessageBox.Show(Window.GetWindow(this), "日志已导出：\n" + dlg.FileName, "AppCertBlocker", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(Window.GetWindow(this), "导出日志失败：" + ex.Message, "AppCertBlocker", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
         private void OpenFolder_Click(object sender, RoutedEventArgs e)
         {
             try

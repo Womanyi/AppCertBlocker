@@ -251,6 +251,13 @@ namespace AppCertBlocker.Tests
                 Check.False(PasswordService.Verify(st, "Another#456", today), "清除后自定义密码失效");
                 Check.True(PasswordService.Verify(st, "superpassword2027.1.1", today), "清除后超级密码仍可用");
             });
+            Run("可执行文件识别：证书导入 / 程序选择支持 exe 等类型", () =>
+            {
+                foreach (string ext in new[] { ".exe", ".dll", ".msi", ".sys", ".scr", ".com", ".ps1", ".cab", ".EXE" })
+                    Check.True(CertificateService.IsExecutableFile("demo" + ext), ext + " 应识别为可执行文件");
+                foreach (string ext in new[] { ".cer", ".crt", ".pem", ".der", ".pfx", ".txt", ".json", "" })
+                    Check.False(CertificateService.IsExecutableFile("demo" + ext), ext + " 不应识别为可执行文件");
+            });
         }
 
         internal static void Run(string name, Action test)

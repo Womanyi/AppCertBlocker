@@ -13,8 +13,10 @@
             <StackPanel Orientation="Horizontal">
                 <Button Style="{StaticResource PrimaryButton}" Click="Add_Click" Content="＋ 添加程序" />
                 <Button Style="{StaticResource GhostButton}" Margin="10,0,0,0" Click="PickProcess_Click" Content="从运行中的进程选择" />
+                <Button Style="{StaticResource GhostButton}" Margin="10,0,0,0" Click="Import_Click" Content="导入规则…" />
+                <Button Style="{StaticResource GhostButton}" Margin="10,0,0,0" Click="Export_Click" Content="导出规则…" />
             </StackPanel>
-            <Grid HorizontalAlignment="Right" Width="220">
+            <Grid HorizontalAlignment="Right" Width="190">
                 <TextBox x:Name="SearchBox" Style="{StaticResource InputBox}" TextChanged="Search_TextChanged" ToolTip="按名称或规则值搜索" />
                 <TextBlock x:Name="SearchHint" Text="搜索名称或规则值…" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}"
                            Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />

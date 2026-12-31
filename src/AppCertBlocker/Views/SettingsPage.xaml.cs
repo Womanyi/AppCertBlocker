@@ -299,43 +299,12 @@ namespace AppCertBlocker.Views
 
         private void Export_Click(object sender, RoutedEventArgs e)
         {
-            var dlg = new SaveFileDialog { Title = "导出规则", Filter = "规则文件 (*.json)|*.json", FileName = "AppCertBlocker-rules.json" };
-            if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
-            try
-            {
-                S.Rules.ExportTo(dlg.FileName);
-                S.Log.Write("规则", "已导出规则到：" + dlg.FileName);
-                MessageBox.Show(Window.GetWindow(this), "规则已导出：\n" + dlg.FileName, "AppCertBlocker", MessageBoxButton.OK, MessageBoxImage.Information);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(Window.GetWindow(this), "导出失败：" + ex.Message, "AppCertBlocker", MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
+            RulesTransfer.Export(Window.GetWindow(this));
         }
 
         private async void Import_Click(object sender, RoutedEventArgs e)
         {
-            var dlg = new OpenFileDialog { Title = "导入规则", Filter = "规则文件 (*.json)|*.json|所有文件 (*.*)|*.*" };
-            if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
-            if (!SecurityGate.ConfirmSensitive(Window.GetWindow(this), "导入规则")) return;
-            try
-            {
-                var (addedApps, addedCerts, skipped) = S.Rules.ImportFrom(dlg.FileName);
-                S.Log.Write("规则", $"导入规则：新增应用 {addedApps} 条、证书 {addedCerts} 条，跳过 {skipped} 条。");
-                MessageBox.Show(Window.GetWindow(this),
-                    $"导入完成：\n新增应用规则 {addedApps} 条\n新增证书规则 {addedCerts} 条\n跳过 {skipped} 条（重复、无效或受保护）",
-                    "AppCertBlocker", MessageBoxButton.OK, MessageBoxImage.Information);
-                if (S.Settings.Current.TerminateRunningOnAdd) GuardServiceManager.RequestRescan();
-                if (S.Srp.IsEnabled)
-                {
-                    var result = await Task.Run(() => S.Srp.Sync());
-                    if (!result.ok) MessageBox.Show(Window.GetWindow(this), result.message, "系统策略同步", MessageBoxButton.OK, MessageBoxImage.Warning);
-                }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(Window.GetWindow(this), "导入失败：" + ex.Message, "AppCertBlocker", MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
+            await RulesTransfer.ImportAsync(Window.GetWindow(this));
         }
 
         private void Agreement_Click(object sender, RoutedEventArgs e)

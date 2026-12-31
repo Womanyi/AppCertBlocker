@@ -12,6 +12,7 @@
             <StackPanel Orientation="Horizontal">
                 <Button Style="{StaticResource GhostButton}" Click="Refresh_Click" Content="刷新" />
                 <Button Style="{StaticResource GhostButton}" Margin="10,0,0,0" Click="OpenFolder_Click" Content="打开日志目录" />
+                <Button Style="{StaticResource GhostButton}" Margin="10,0,0,0" Click="ExportLog_Click" Content="导出日志…" />
             </StackPanel>
             <TextBlock x:Name="CountText" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" />
         </Grid>
