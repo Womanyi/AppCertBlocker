@@ -62,7 +62,7 @@
                             <TextBlock x:Name="SidePolicyText" Text="系统策略：未启用" FontSize="11" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,4,0,0" />
                         </StackPanel>
                     </Border>
-                    <TextBlock Text="v1.0.3 · GPL-3.0" FontSize="11" Foreground="{DynamicResource SubtleTextBrush}" Margin="4,10,0,0" />
+                    <TextBlock Text="v1.0.4 · GPL-3.0" FontSize="11" Foreground="{DynamicResource SubtleTextBrush}" Margin="4,10,0,0" />
                     <TextBlock Text="by ManYi (LuLu)" FontSize="11" Foreground="{DynamicResource SubtleTextBrush}" Margin="4,3,0,0" />
                 </StackPanel>
             </Grid>

@@ -5,7 +5,7 @@
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%201809%20~%20Windows%2011%2026H2-0078D4)
 ![Runtime](https://img.shields.io/badge/runtime-.NET%20Framework%204.7.2-512BD4)
 ![License](https://img.shields.io/badge/license-GPL--3.0-7C6CF5)
-![Version](https://img.shields.io/badge/version-1.0.3-22c55e)
+![Version](https://img.shields.io/badge/version-1.0.4-22c55e)
 
 把指定的**应用程序**或**代码签名证书**加入黑名单，阻止其运行。深色 / 浅色主题，中文界面，无联网、无遥测。
 
@@ -16,6 +16,7 @@
 - **应用黑名单**：按 **路径**、**文件名**、**SHA256 哈希** 添加规则；也可以从当前运行中的进程直接选择。
 - **证书黑名单**：导入 `.cer / .crt / .pem / .der / .pfx`，或从已签名的 exe / dll / msi 中提取签名者证书；拉黑/解除时同步维护「本地计算机\不受信任的证书」存储。**「导入证书」与「从程序中提取证书」的文件选择器都支持直接选择可执行文件**（`.exe / .dll / .msi / .sys / .scr / .com / .ps1 / .cab`），选中可执行文件时自动提取其签名者证书；「添加程序」支持 `.exe / .com / .bat / .cmd / .msi / .scr / .ps1 / .vbs` 及所有文件。
 - **后台守护服务（开机自启）**：守护引擎作为 Windows 服务 `AppCertBlockerSvc`（LocalSystem，启动类型「自动」）运行，不需要登录界面、托盘图标或打开主窗口；关闭配置界面后服务继续工作。界面修改规则/设置后服务会自动热加载（不重建引擎）。可在「设置 → 后台守护服务」中安装、启动、停止、卸载。每约 0.6 秒扫描新进程，命中规则后结束它并记录日志；可设置为仅记录。
+- **高权限自保护 + 自动复活（v1.0.4）**：同时安装看门狗服务 `AppCertBlockerWatchdog`（同为 LocalSystem、开机自启）；守护服务与看门狗**互为看门狗**，被结束/停止后另一方在数秒内自动拉起，另有 SCM 故障恢复（`failureflag 1` + `restart/2000`）。设置页有「自动复活（互为看门狗）」开关（默认开启）。
 - **两层拦截**：
   - **系统策略层（可选，需管理员）**：把路径规则与证书规则写入 Windows 软件限制策略（SRP），由系统在加载阶段阻止；启用前备份原状态，关闭时还原。
 - **防锁死保护**：拒绝拉黑系统关键进程、Windows 目录、系统盘根目录、Program Files 根目录以及本软件自身；守护层永不处理受保护进程。
@@ -38,6 +39,21 @@
 
 **提示**：输入密码时想的是「**明天的日期**」，不是今天；月/日不补零（`2027.1.1` 而不是 `2027.01.01`）；`superpassword` 全小写。密码只用来锁定配置界面，不会暂停后台守护服务，也不加密数据文件；密码保护开关、自定义密码与「立即锁定界面」都在 `设置 → 安全（密码保护）` 中。由于规则公开且每天变化，它属于防误操作 / 防随意查看改动的界面锁，不是强安全边界。
 
+## 高级自保护：高权限运行与自动复活（v1.0.4）
+
+- **高权限**：`AppCertBlockerSvc`（守护）与 `AppCertBlockerWatchdog`（看门狗）都是真正的 Windows 服务，账户为 **`LocalSystem`**（Windows 用户态最高权限），启动类型「自动」，无桌面会话、无托盘图标，不随界面关闭而退出。
+- **任务管理器里结束不了（标准用户）**：普通（未提权）任务管理器列不出/无法结束 Session 0 的系统服务；管理员在「服务」页停止任一服务也不会停住——数秒内自动复活。
+- **自动复活（互为看门狗）**：
+  - 看门狗服务每约 2 秒检查守护服务；发现它被结束/被停止（且不是界面/卸载的受控停止）就立即 `Start`；
+  - 守护服务每约 5 秒检查看门狗服务；发现它被结束/被停止就重新拉起；
+  - 两个服务都配置了 SCM 故障恢复：`sc failure ... actions= restart/2000/...` 且 `failureflag 1`（即使被任务管理器强制结束 / 非零退出也会被 SCM 在 2 秒后重启）；
+  - 设置 → 后台守护服务 → 「自动复活（互为看门狗）」可开关（默认开启）。
+- **受控停止不复活**：界面里点「停止服务」「卸载服务」或安装包卸载时，会先写入 `watchdog.hold` 标记再停止两个服务，所以看门狗不会把它们拉起来；再次点「启动服务」或重启系统（服务开机自启）会清除标记、恢复保护。
+- **诚实的边界**：
+  - 任何**用户态**程序都无法做到让「已提权的管理员 / 内核级工具」绝对杀不掉进程。本软件没有内核驱动，也没有微软 PPL 签名，因此不能承诺 100% 不可结束；
+  - 管理员可以在任务管理器（以管理员身份）的详细信息页结束某个进程，但两个服务互为看门狗 + SCM 恢复会在数秒内自动复活；若管理员同时持续结束两个服务、删除服务（`sc delete`）或卸载本软件，保护会中断；
+  - 密码保护只锁界面，与此处的高权限/复活机制相互独立；「自动复活」关闭后，服务被结束不会自动拉起（仅保留 SCM 故障恢复的默认动作，如需完全关闭请停止/卸载服务）。
+
 | 证书黑名单 | 设置 |
 | --- | --- |
 | ![证书黑名单](docs/screenshots/certs-dark.png) | ![设置](docs/screenshots/settings-dark.png) |
@@ -56,9 +72,9 @@
 
 可用三种形式分发：
 
-- **单文件版**：`AppCertBlocker-1.0.3-single-win-x64.exe` —— 只有这一个 exe，所有内容（图标、界面、用户协议文本、服务宿主）都已内嵌，不需要 `.config` 或任何附带 DLL，双击即可运行。首次启动会引导安装后台守护服务（服务指向当前 exe 位置，建议放在固定目录）。
-- **安装包**：`AppCertBlocker-Setup-1.0.3.exe` —— 安装到 Program Files，创建开始菜单快捷方式，**自动注册并启动后台守护服务**；卸载时自动停止并删除服务、解除策略并清理数据。
-- **绿色压缩包**：`AppCertBlocker-1.0.3-win-x64-portable.7z` —— 解压后运行其中的 `AppCertBlocker.exe`，首次启动引导安装服务。
+- **单文件版**：`AppCertBlocker-1.0.4-single-win-x64.exe` —— 只有这一个 exe，所有内容（图标、界面、用户协议文本、服务宿主）都已内嵌，不需要 `.config` 或任何附带 DLL，双击即可运行。首次启动会引导安装后台守护服务（服务指向当前 exe 位置，建议放在固定目录）。
+- **安装包**：`AppCertBlocker-Setup-1.0.4.exe` —— 安装到 Program Files，创建开始菜单快捷方式，**自动注册并启动后台守护服务**；卸载时自动停止并删除服务、解除策略并清理数据。
+- **绿色压缩包**：`AppCertBlocker-1.0.4-win-x64-portable.7z` —— 解压后运行其中的 `AppCertBlocker.exe`，首次启动引导安装服务。
 
 1. 运行单文件版 / 安装包，或解压绿色版后运行 `AppCertBlocker.exe`；首次启动请阅读并同意《用户协议与免责声明》。
    安装包会自动安装并启动后台守护服务；单文件版 / 绿色版会在首次启动时询问是否安装服务（也可随时在 设置 → 后台守护服务 中安装）。
@@ -70,7 +86,7 @@
 3. 在「证书黑名单」导入或提取证书，即可写入「不受信任的证书」存储并由守护层拦截其签名进程。
 4. 如需系统级加载阶段拦截，在「设置」中开启 **系统策略层**（会执行 `gpupdate /force`，可能等待数秒）。
 5. 删除规则、关闭系统策略层或卸载软件都会恢复对应设置。
-6. 关闭配置界面后，后台服务（`AppCertBlockerSvc`）仍在运行并开机自启；如需彻底停止守护，请在「设置 → 后台守护服务」停止或卸载服务。
+6. 关闭配置界面后，后台服务（`AppCertBlockerSvc`）与看门狗（`AppCertBlockerWatchdog`）仍在运行并开机自启；如需彻底停止守护，请在「设置 → 后台守护服务」点「停止服务」（受控停止，不会自动复活）或「卸载服务」。
 7. 界面默认不带密码；如需保护，在 `设置 → 安全（密码保护）` 中开启并设置自定义密码。启用后每次打开/恢复界面都需要密码才能查看内容，敏感操作会再次验证；自定义密码与超级密码均可解锁（超级密码规则见上文）。点「立即锁定界面」可随时手动上锁。
 
 命令行参数（供快捷方式 / 自动化使用）：
@@ -99,7 +115,7 @@
 ```
 AppCertBlocker/
 ├─ src/AppCertBlocker/          WPF 主程序（.NET Framework 4.7.2，C#）
-│   ├─ Core/                    规则存储、规则匹配、证书服务、守护引擎、SRP 策略管理、服务宿主(GuardService)、服务管理(ServiceManager)、日志、单实例
+│   ├─ Core/                    规则存储、规则匹配、证书服务、守护引擎、SRP 策略管理、服务宿主与看门狗(GuardService)、服务管理(ServiceManager，双服务/故障恢复/受控停止)、日志、单实例
 │   ├─ Models/                  AppRule / CertRule / AppSettings / SrpState 等数据模型
 │   ├─ Views/                   应用黑名单页、证书页、日志页、设置页、协议弹窗、添加规则对话框、进程选择器
 │   ├─ Themes/                  Dark.xaml / Light.xaml
@@ -137,12 +153,12 @@ tests\AppCertBlocker.Tests\bin\Release\net472\AppCertBlocker.Tests.exe --integra
 iscc installer\AppCertBlocker.iss
 
 # 绿色包
-7z a -t7z -mx=9 build\AppCertBlocker-1.0.3-win-x64-portable.7z <发布目录>\*
+7z a -t7z -mx=9 build\AppCertBlocker-1.0.4-win-x64-portable.7z <发布目录>\*
 ```
 
 产物：`AppCertBlocker.exe`（约 210 KB，单独的 exe 即可运行，`.config` 可选），全部依赖均来自系统自带的 .NET Framework 4.7.2+ 与系统服务组件。
 
-发布流程：`dotnet build` → 复制 exe 为 `build\AppCertBlocker-1.0.3-single-win-x64.exe` → `iscc installer\AppCertBlocker.iss` → 7z 打包 → 生成 `SHA256SUMS.txt`。
+发布流程：`dotnet build` → 复制 exe 为 `build\AppCertBlocker-1.0.4-single-win-x64.exe` → `iscc installer\AppCertBlocker.iss` → 7z 打包 → 生成 `SHA256SUMS.txt`。
 
 ## 测试
 
@@ -163,4 +179,4 @@ iscc installer\AppCertBlocker.iss
 
 项目主页：<https://github.com/Womanyi/AppCertBlocker>
 
-> 本仓库源码为 v1.0.3 发布版本；安装包、单文件版与绿色包见 [Releases](https://github.com/Womanyi/AppCertBlocker/releases)。
+> 本仓库源码为 v1.0.4 发布版本；安装包、单文件版与绿色包见 [Releases](https://github.com/Womanyi/AppCertBlocker/releases)。

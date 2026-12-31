@@ -36,6 +36,27 @@ namespace AppCertBlocker
                 }
             }
 
+            if (args != null && args.Any(a => string.Equals(a, "--watchdog", StringComparison.OrdinalIgnoreCase)))
+            {
+                try
+                {
+                    ServiceBase.Run(new WatchdogWindowsService());
+                    return 0;
+                }
+                catch (Exception ex)
+                {
+                    try
+                    {
+                        System.IO.Directory.CreateDirectory(Core.AppPaths.LogsDir);
+                        System.IO.File.AppendAllText(System.IO.Path.Combine(Core.AppPaths.LogsDir, "service-error.log"),
+                            DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " 启动看门狗服务宿主失败：" + ex + Environment.NewLine,
+                            new System.Text.UTF8Encoding(false));
+                    }
+                    catch { }
+                    return 1;
+                }
+            }
+
             var app = new App();
             app.InitializeComponent();
             return app.Run();

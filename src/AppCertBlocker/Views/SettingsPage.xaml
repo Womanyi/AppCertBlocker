@@ -65,13 +65,22 @@
                 <StackPanel>
                     <TextBlock Text="后台守护服务（开机自启）" FontSize="15" FontWeight="SemiBold" />
                     <TextBlock Style="{StaticResource SettingDesc}" Margin="0,5,0,14"
-                               Text="守护引擎作为 Windows 服务 AppCertBlockerSvc 运行：开机自动启动，不需要登录界面、托盘图标或打开主窗口。关闭本界面后守护服务继续工作；修改规则与设置后服务会自动重新加载。安装/卸载服务需要管理员权限；服务指向当前程序位置，移动程序后请重新执行「安装并启动服务」。" />
+                               Text="守护服务 AppCertBlockerSvc 与看门狗服务 AppCertBlockerWatchdog 均以 LocalSystem（系统最高用户态权限）运行、开机自动启动，不需要登录界面、托盘图标或打开主窗口。关闭本界面后仍继续工作；修改规则与设置后服务会自动重新加载。标准用户无法在任务管理器中结束它们；若被管理员强行结束或停止，会自动复活（见下方开关）。安装/卸载服务需要管理员权限；服务指向当前程序位置，移动程序后请重新执行「安装并启动服务」。" />
                     <Grid Style="{StaticResource Row}">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <StackPanel>
                             <TextBlock Style="{StaticResource SettingTitle}" Text="服务状态" />
                             <TextBlock x:Name="ServiceStatusText" Style="{StaticResource SettingDesc}" Text="正在查询…" />
+                            <TextBlock x:Name="WatchdogStatusText" Style="{StaticResource SettingDesc}" Text="正在查询…" />
                         </StackPanel>
+                    </Grid>
+                    <Grid Margin="0,0,0,14">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource SettingTitle}" Text="自动复活（互为看门狗）" />
+                            <TextBlock Style="{StaticResource SettingDesc}" Text="守护服务或看门狗被结束/停止后，另一方与系统故障恢复会在数秒内自动把它重新拉起（默认开启）。关闭后不再自动复活；界面「停止服务」与卸载属于受控停止，不会触发复活。" />
+                        </StackPanel>
+                        <CheckBox x:Name="SwitchSelfProtection" Grid.Column="1" Style="{StaticResource Switch}" Click="SelfProtection_Click" VerticalAlignment="Center" />
                     </Grid>
                     <StackPanel Orientation="Horizontal">
                         <Button Style="{StaticResource PrimaryButton}" Click="ServiceInstall_Click" Content="安装并启动服务" />
@@ -204,7 +213,7 @@
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                     <Image Source="/Resources/app.png" Width="58" Height="58" VerticalAlignment="Top" />
                     <StackPanel Grid.Column="1" Margin="14,0,0,0">
-                            <TextBlock Text="AppCertBlocker 1.0.3" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="AppCertBlocker 1.0.4" FontSize="15" FontWeight="SemiBold" />
                         <TextBlock Text="应用与证书黑名单管理器 · 免费开源软件" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,3,0,0" />
                         <TextBlock FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,6,0,0" Text="作者：ManYi（LuLu） · womanyi2023@outlook.com" />
                         <TextBlock FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,2,0,0" Text="许可证：GNU GPL-3.0 · 无遥测、无联网上传" />

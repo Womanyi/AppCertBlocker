@@ -2,7 +2,7 @@
 ; 构建前请先执行：dotnet build src\AppCertBlocker\AppCertBlocker.csproj -c Release
 
 #define MyAppName "AppCertBlocker"
-#define MyAppVersion "1.0.3"
+#define MyAppVersion "1.0.4"
 #define MyAppPublisher "ManYi (LuLu)"
 #define MyAppURL "https://github.com/Womanyi/AppCertBlocker"
 #define MyAppExeName "AppCertBlocker.exe"
@@ -33,7 +33,7 @@ UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName} {#MyAppVersion}
 LicenseFile=..\src\AppCertBlocker\Resources\Agreement.txt
 ShowLanguageDialog=no
-VersionInfoVersion=1.0.3.0
+VersionInfoVersion=1.0.4.0
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription=应用与证书黑名单管理器 安装程序
 VersionInfoProductName={#MyAppName}
@@ -84,5 +84,6 @@ begin
   begin
     // 升级/覆盖安装前先停止旧的守护服务，避免可执行文件被占用
     Exec('sc.exe', 'stop AppCertBlockerSvc', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Exec('sc.exe', 'stop AppCertBlockerWatchdog', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   end;
 end;

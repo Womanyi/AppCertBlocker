@@ -58,6 +58,7 @@ namespace AppCertBlocker.Views
                 SwitchStartMin.IsEnabled = st.ShowTrayIcon;
                 SwitchDark.IsChecked = !string.Equals(st.Theme, "Light", StringComparison.OrdinalIgnoreCase);
                 SwitchPassword.IsChecked = st.PasswordProtectionEnabled;
+                SwitchSelfProtection.IsChecked = st.SelfProtectionEnabled;
                 PasswordStatusText.Text = PasswordService.HasCustomPassword(st)
                     ? "当前：已设置自定义密码（加盐哈希保存在本机，不保存明文）"
                     : "当前：未设置自定义密码";
@@ -71,6 +72,11 @@ namespace AppCertBlocker.Views
                 if (svc == GuardServiceState.Running && !st.GuardEnabled) svcText = "运行中，但守护引擎开关为关闭，当前不扫描";
                 if (svc == GuardServiceState.NotInstalled) svcText = "未安装。点击「安装并启动服务」后，守护将在后台以 Windows 服务运行并开机自启";
                 ServiceStatusText.Text = svcText;
+                GuardServiceState wd = GuardServiceManager.QueryWatchdogState();
+                WatchdogStatusText.Text = "看门狗服务：" + GuardServiceManager.Describe(wd)
+                    + (wd == GuardServiceState.Running
+                        ? (st.SelfProtectionEnabled ? "（自动复活已开启，与守护服务互为看门狗）" : "（自动复活开关已关闭，当前不复活）")
+                        : "（应与守护服务一起安装/启动）");
             }
             finally { _loading = false; }
         }
@@ -226,6 +232,15 @@ namespace AppCertBlocker.Views
         private void LockNow_Click(object sender, RoutedEventArgs e)
         {
             if (Window.GetWindow(this) is MainWindow mw) mw.LockNow();
+        }
+
+        private void SelfProtection_Click(object sender, RoutedEventArgs e)
+        {
+            if (_loading) return;
+            bool on = SwitchSelfProtection.IsChecked == true;
+            S.Settings.Update(s => s.SelfProtectionEnabled = on);
+            S.Log.Write("安全", on ? "已开启自动复活（互为看门狗）。" : "已关闭自动复活：服务被结束后不再自动拉起。");
+            LoadState();
         }
 
         private void SavePassword_Click(object sender, RoutedEventArgs e)

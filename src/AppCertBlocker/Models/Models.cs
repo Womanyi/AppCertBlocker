@@ -93,6 +93,8 @@ namespace AppCertBlocker.Models
         public string? CustomPasswordHash { get; set; }
         public string? CustomPasswordSalt { get; set; }
         public int CustomPasswordIterations { get; set; }
+        /// <summary>自我防护：守护服务或看门狗被结束 / 停止后，由另一方在数秒内自动复活（默认开启）。</summary>
+        public bool SelfProtectionEnabled { get; set; } = true;
     }
 
     public sealed class LogEntry
