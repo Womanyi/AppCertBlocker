@@ -63,6 +63,25 @@ namespace AppCertBlocker.Core
             @"^\[(?<t>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\] \[(?<c>[^\]]*)\] (?<m>.*)$",
             RegexOptions.Compiled);
 
+        /// <summary>日志目录的轻量指纹（最新写入时间 + 总大小 + 文件数），用于让界面只在日志变化时才重新读取文件。</summary>
+        public long FileSignature()
+        {
+            try
+            {
+                if (!Directory.Exists(_dir)) return 0;
+                long sig = 0;
+                var files = Directory.GetFiles(_dir, "app-*.log");
+                sig ^= files.Length;
+                foreach (string f in files)
+                {
+                    var fi = new FileInfo(f);
+                    sig ^= fi.LastWriteTimeUtc.Ticks + (fi.Length << 1);
+                }
+                return sig;
+            }
+            catch { return 0; }
+        }
+
         /// <summary>
         /// 从磁盘日志文件读取最近的记录（最新在前）。后台服务与界面写的是同一批文件，
         /// 因此日志页可以看到服务拦截记录。

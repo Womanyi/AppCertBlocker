@@ -5,7 +5,7 @@
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%201809%20~%20Windows%2011%2026H2-0078D4)
 ![Runtime](https://img.shields.io/badge/runtime-.NET%20Framework%204.7.2-512BD4)
 ![License](https://img.shields.io/badge/license-GPL--3.0-7C6CF5)
-![Version](https://img.shields.io/badge/version-1.0.4-22c55e)
+![Version](https://img.shields.io/badge/version-1.0.5-22c55e)
 
 把指定的**应用程序**或**代码签名证书**加入黑名单，阻止其运行。深色 / 浅色主题，中文界面，无联网、无遥测。
 
@@ -17,6 +17,7 @@
 - **证书黑名单**：导入 `.cer / .crt / .pem / .der / .pfx`，或从已签名的 exe / dll / msi 中提取签名者证书；拉黑/解除时同步维护「本地计算机\不受信任的证书」存储。**「导入证书」与「从程序中提取证书」的文件选择器都支持直接选择可执行文件**（`.exe / .dll / .msi / .sys / .scr / .com / .ps1 / .cab`），选中可执行文件时自动提取其签名者证书；「添加程序」支持 `.exe / .com / .bat / .cmd / .msi / .scr / .ps1 / .vbs` 及所有文件。
 - **后台守护服务（开机自启）**：守护引擎作为 Windows 服务 `AppCertBlockerSvc`（LocalSystem，启动类型「自动」）运行，不需要登录界面、托盘图标或打开主窗口；关闭配置界面后服务继续工作。界面修改规则/设置后服务会自动热加载（不重建引擎）。可在「设置 → 后台守护服务」中安装、启动、停止、卸载。每约 0.6 秒扫描新进程，命中规则后结束它并记录日志；可设置为仅记录。
 - **高权限自保护 + 自动复活（v1.0.4）**：同时安装看门狗服务 `AppCertBlockerWatchdog`（同为 LocalSystem、开机自启）；守护服务与看门狗**互为看门狗**，被结束/停止后另一方在数秒内自动拉起，另有 SCM 故障恢复（`failureflag 1` + `restart/2000`）。设置页有「自动复活（互为看门狗）」开关（默认开启）。
+- **低 CPU 占用（v1.0.5）**：没有启用规则时守护**不枚举任何进程**（仅 2.5 秒心跳）；有规则时每轮只调用一次 `EnumProcesses` 列 PID、**只为新出现的 PID 打开进程**读取映像路径与创建时间（已见 PID 直接跳过）；`settings.json` / 日志文件只在变化时重新读取；界面状态刷新降到 3 秒一次。
 - **两层拦截**：
   - **系统策略层（可选，需管理员）**：把路径规则与证书规则写入 Windows 软件限制策略（SRP），由系统在加载阶段阻止；启用前备份原状态，关闭时还原。
 - **防锁死保护**：拒绝拉黑系统关键进程、Windows 目录、系统盘根目录、Program Files 根目录以及本软件自身；守护层永不处理受保护进程。
@@ -54,6 +55,17 @@
   - 管理员可以在任务管理器（以管理员身份）的详细信息页结束某个进程，但两个服务互为看门狗 + SCM 恢复会在数秒内自动复活；若管理员同时持续结束两个服务、删除服务（`sc delete`）或卸载本软件，保护会中断；
   - 密码保护只锁界面，与此处的高权限/复活机制相互独立；「自动复活」关闭后，服务被结束不会自动拉起（仅保留 SCM 故障恢复的默认动作，如需完全关闭请停止/卸载服务）。
 
+## CPU 占用优化（v1.0.5）
+
+- **无规则 = 几乎不工作**：没有启用规则时 `ProcessGuard` 不做任何进程枚举 / 打开进程操作，只每 2.5 秒醒来检查一次；规则变化通过 `Poke()` 立即唤醒。
+- **有规则 = 只处理新进程**：每 600ms 调用一次 `psapi!EnumProcesses` 仅取 PID 列表；维护 `PID → 创建时间` 表，**已见过的 PID 直接跳过，不再 `OpenProcess`**；只有新 PID 才读取映像路径并按需匹配规则。
+- **防 PID 复用漏检**：每约 1 分钟对已见 PID 做一次轻量创建时间校验（仅打开极少次进程，几乎零开销）。
+- **无规则 → 有规则**：宿主先调用 `MarkCurrentProcessesSeen()` 把当前进程记为已见基线，再开始监控，**不误杀已运行进程**；「添加规则后立即结束运行中的匹配进程」仍通过 `rescan.trigger` → `RescanAll()` 触发。
+- **SHA256 / 证书提取按需且缓存**：只有存在对应类型规则且出现新进程时才计算，结果按路径 + 修改时间缓存。
+- **看门狗省 CPU**：`settings.json` 只在修改时间变化时才重新解析（之前每 2 秒解析一次）；服务宿主配置轮询 400ms → 800ms。
+- **日志页省 CPU / 磁盘**：每 2 秒只统计日志文件的「最新写入时间 + 大小」指纹，**只有指纹变化才重新读取**；主窗口服务状态刷新 2s → 3s。
+- **预期**：空闲（无规则）时两个后台服务的 CPU 占用接近 0%；有少量规则且没有新进程启动时也接近 0%；只有在**新进程启动**或**规则变化**时才有短暂工作。带大量 SHA256 / 证书规则且频繁启动新程序时，首次计算哈希/签名会有短暂开销（已缓存）。
+
 | 证书黑名单 | 设置 |
 | --- | --- |
 | ![证书黑名单](docs/screenshots/certs-dark.png) | ![设置](docs/screenshots/settings-dark.png) |
@@ -72,9 +84,9 @@
 
 可用三种形式分发：
 
-- **单文件版**：`AppCertBlocker-1.0.4-single-win-x64.exe` —— 只有这一个 exe，所有内容（图标、界面、用户协议文本、服务宿主）都已内嵌，不需要 `.config` 或任何附带 DLL，双击即可运行。首次启动会引导安装后台守护服务（服务指向当前 exe 位置，建议放在固定目录）。
-- **安装包**：`AppCertBlocker-Setup-1.0.4.exe` —— 安装到 Program Files，创建开始菜单快捷方式，**自动注册并启动后台守护服务**；卸载时自动停止并删除服务、解除策略并清理数据。
-- **绿色压缩包**：`AppCertBlocker-1.0.4-win-x64-portable.7z` —— 解压后运行其中的 `AppCertBlocker.exe`，首次启动引导安装服务。
+- **单文件版**：`AppCertBlocker-1.0.5-single-win-x64.exe` —— 只有这一个 exe，所有内容（图标、界面、用户协议文本、服务宿主）都已内嵌，不需要 `.config` 或任何附带 DLL，双击即可运行。首次启动会引导安装后台守护服务（服务指向当前 exe 位置，建议放在固定目录）。
+- **安装包**：`AppCertBlocker-Setup-1.0.5.exe` —— 安装到 Program Files，创建开始菜单快捷方式，**自动注册并启动后台守护服务**；卸载时自动停止并删除服务、解除策略并清理数据。
+- **绿色压缩包**：`AppCertBlocker-1.0.5-win-x64-portable.7z` —— 解压后运行其中的 `AppCertBlocker.exe`，首次启动引导安装服务。
 
 1. 运行单文件版 / 安装包，或解压绿色版后运行 `AppCertBlocker.exe`；首次启动请阅读并同意《用户协议与免责声明》。
    安装包会自动安装并启动后台守护服务；单文件版 / 绿色版会在首次启动时询问是否安装服务（也可随时在 设置 → 后台守护服务 中安装）。
@@ -153,12 +165,12 @@ tests\AppCertBlocker.Tests\bin\Release\net472\AppCertBlocker.Tests.exe --integra
 iscc installer\AppCertBlocker.iss
 
 # 绿色包
-7z a -t7z -mx=9 build\AppCertBlocker-1.0.4-win-x64-portable.7z <发布目录>\*
+7z a -t7z -mx=9 build\AppCertBlocker-1.0.5-win-x64-portable.7z <发布目录>\*
 ```
 
 产物：`AppCertBlocker.exe`（约 210 KB，单独的 exe 即可运行，`.config` 可选），全部依赖均来自系统自带的 .NET Framework 4.7.2+ 与系统服务组件。
 
-发布流程：`dotnet build` → 复制 exe 为 `build\AppCertBlocker-1.0.4-single-win-x64.exe` → `iscc installer\AppCertBlocker.iss` → 7z 打包 → 生成 `SHA256SUMS.txt`。
+发布流程：`dotnet build` → 复制 exe 为 `build\AppCertBlocker-1.0.5-single-win-x64.exe` → `iscc installer\AppCertBlocker.iss` → 7z 打包 → 生成 `SHA256SUMS.txt`。
 
 ## 测试
 
@@ -179,4 +191,4 @@ iscc installer\AppCertBlocker.iss
 
 项目主页：<https://github.com/Womanyi/AppCertBlocker>
 
-> 本仓库源码为 v1.0.4 发布版本；安装包、单文件版与绿色包见 [Releases](https://github.com/Womanyi/AppCertBlocker/releases)。
+> 本仓库源码为 v1.0.5 发布版本；安装包、单文件版与绿色包见 [Releases](https://github.com/Womanyi/AppCertBlocker/releases)。

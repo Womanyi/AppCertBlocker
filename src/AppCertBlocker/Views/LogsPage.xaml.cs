@@ -12,27 +12,31 @@ namespace AppCertBlocker.Views
     public partial class LogsPage : UserControl
     {
         private readonly DispatcherTimer _timer = new DispatcherTimer();
+        private long _lastSignature = -1;
         private static AppServices S => App.Services;
 
         public LogsPage()
         {
             InitializeComponent();
-            _timer.Interval = TimeSpan.FromSeconds(1.5);
-            _timer.Tick += (_, __) => { if (IsVisible) Refresh(); };
-            Loaded += (_, __) => { _timer.Start(); Refresh(); };
+            _timer.Interval = TimeSpan.FromSeconds(2);
+            _timer.Tick += (_, __) => { if (IsVisible) Refresh(false); };
+            Loaded += (_, __) => { _timer.Start(); Refresh(true); };
             Unloaded += (_, __) => _timer.Stop();
         }
 
         /// <summary>从磁盘日志读取（包含后台守护服务写入的拦截记录），最新的在最上面。</summary>
-        private void Refresh()
+        private void Refresh(bool force)
         {
+            long sig = S.Log.FileSignature();
+            if (!force && sig == _lastSignature) return;
+            _lastSignature = sig;
             List<LogEntry> entries = new List<LogEntry>(S.Log.ReadRecentFromFiles(500));
             LogList.ItemsSource = entries;
             EmptyPanel.Visibility = entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             CountText.Text = $"最近 {entries.Count} 条";
         }
 
-        private void Refresh_Click(object sender, RoutedEventArgs e) => Refresh();
+        private void Refresh_Click(object sender, RoutedEventArgs e) => Refresh(true);
 
         private void ExportLog_Click(object sender, RoutedEventArgs e)
         {

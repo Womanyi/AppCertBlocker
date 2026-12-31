@@ -23,6 +23,29 @@ namespace AppCertBlocker.Core
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool CloseHandle(IntPtr handle);
 
+        [DllImport("psapi.dll", SetLastError = true)]
+        private static extern bool EnumProcesses([Out] uint[] lpidProcess, int cb, out int lpcbNeeded);
+
+        /// <summary>仅列出当前所有进程 ID（一次 API 调用，不打开任何进程，开销极小）。</summary>
+        public static int[] EnumProcessIds()
+        {
+            int capacity = 1024;
+            for (int attempt = 0; attempt < 8; attempt++)
+            {
+                var buffer = new uint[capacity];
+                if (!EnumProcesses(buffer, buffer.Length * 4, out int needed)) return new int[0];
+                int count = needed / 4;
+                if (count < capacity)
+                {
+                    var result = new int[count];
+                    for (int i = 0; i < count; i++) result[i] = (int)buffer[i];
+                    return result;
+                }
+                capacity *= 2;
+            }
+            return new int[0];
+        }
+
         public readonly struct ProcessSnapshot
         {
             public readonly int Pid;

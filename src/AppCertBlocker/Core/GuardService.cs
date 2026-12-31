@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.ServiceProcess;
 using System.Threading;
 using System.Threading.Tasks;
@@ -101,13 +102,21 @@ namespace AppCertBlocker.Core
 
         private async Task LoopAsync(CancellationToken ct)
         {
+            DateTime settingsStamp = DateTime.MinValue;
+            AppSettings settings = new AppSettings();
             while (!ct.IsCancellationRequested)
             {
                 try
                 {
                     if (!File.Exists(AppPaths.WatchdogHoldFile))
                     {
-                        AppSettings settings = JsonFile.Load(AppPaths.SettingsFile, () => new AppSettings());
+                        // 只在 settings.json 变化时重新解析（降低空闲 CPU / I/O）
+                        DateTime st = Stamp(AppPaths.SettingsFile);
+                        if (st != settingsStamp)
+                        {
+                            settingsStamp = st;
+                            settings = JsonFile.Load(AppPaths.SettingsFile, () => new AppSettings());
+                        }
                         if (settings.SelfProtectionEnabled)
                         {
                             GuardServiceState guard = GuardServiceManager.QueryState();
@@ -126,6 +135,12 @@ namespace AppCertBlocker.Core
                 try { await Task.Delay(2000, ct).ConfigureAwait(false); }
                 catch (OperationCanceledException) { break; }
             }
+        }
+
+        private static DateTime Stamp(string path)
+        {
+            try { return File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue; }
+            catch { return DateTime.MinValue; }
         }
     }
 
@@ -204,7 +219,15 @@ namespace AppCertBlocker.Core
                         if (rs != _rulesStamp)
                         {
                             _rulesStamp = rs;
+                            int before = CountEnabled(rules);
                             rules.Reload();
+                            int after = CountEnabled(rules);
+                            if (before == 0 && after > 0 && guard != null)
+                            {
+                                // 无规则 → 有规则：先把当前进程建立为已见基线，避免误杀已运行进程
+                                guard.MarkCurrentProcessesSeen();
+                            }
+                            guard?.Poke();
                             _log.Write("服务", "检测到规则变化，已重新加载规则（不重建引擎）。");
                         }
                         DateTime ss = Stamp(_settingsFile);
@@ -212,6 +235,7 @@ namespace AppCertBlocker.Core
                         {
                             _settingsStamp = ss;
                             settings.Reload();
+                            guard?.Poke();
                             _log.Write("服务", "检测到设置变化，已重新加载设置。");
                         }
                         DateTime ts = Stamp(_triggerFile);
@@ -221,7 +245,7 @@ namespace AppCertBlocker.Core
                             guard.RescanAll();
                             _log.Write("服务", "收到立即扫描请求，已重新扫描当前进程。");
                         }
-                        if (++_watchdogCounter >= 12)
+                        if (++_watchdogCounter >= 8)
                         {
                             _watchdogCounter = 0;
                             EnsureWatchdog(settings.Current);
@@ -231,7 +255,7 @@ namespace AppCertBlocker.Core
                     {
                         _log.Write("服务", "守护宿主处理配置变化时出错：" + ex.Message);
                     }
-                    try { await Task.Delay(400, ct).ConfigureAwait(false); }
+                    try { await Task.Delay(800, ct).ConfigureAwait(false); }
                     catch (OperationCanceledException) { break; }
                 }
             }
@@ -252,6 +276,11 @@ namespace AppCertBlocker.Core
             _cts?.Dispose();
             _cts = null;
             _task = null;
+        }
+
+        private static int CountEnabled(RuleStore store)
+        {
+            return store.SnapshotAppRules().Count(r => r.Enabled) + store.SnapshotCertRules().Count(r => r.Enabled);
         }
     }
 }

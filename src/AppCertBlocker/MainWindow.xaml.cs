@@ -69,7 +69,7 @@ namespace AppCertBlocker
                 }
             };
 
-            _statusTimer.Interval = TimeSpan.FromSeconds(2);
+            _statusTimer.Interval = TimeSpan.FromSeconds(3);
             _statusTimer.Tick += (_, __) => UpdateStatus();
             _statusTimer.Start();
 

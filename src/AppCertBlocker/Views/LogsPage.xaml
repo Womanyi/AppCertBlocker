@@ -49,6 +49,6 @@
         </Border>
 
         <TextBlock Grid.Row="2" Margin="2,12,0,0" FontSize="11.5" Foreground="{DynamicResource SubtleTextBrush}" TextWrapping="Wrap"
-                   Text="日志由后台守护服务与配置界面共同写入数据目录下的 logs 文件夹（按天一个文件）。此处显示最近 500 条记录，包含服务端的拦截日志；页面每 1.5 秒自动刷新。" />
+                   Text="日志由后台守护服务与配置界面共同写入数据目录下的 logs 文件夹（按天一个文件）。此处显示最近 500 条记录，包含服务端的拦截日志；页面每 2 秒检查一次文件变化，仅在日志有更新时重新读取（降低 CPU / 磁盘占用）。" />
     </Grid>
 </UserControl>
