@@ -1,0 +1,15 @@
+# 构建产物与缓存
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.pdb
+*.log
+build/
+
+# 本地环境
+.nuget/
+.dotnet-home/
+_lab/
+Thumbs.db

@@ -1,0 +1,102 @@
+<UserControl x:Class="AppCertBlocker.Views.CertsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="0,0,0,14">
+            <StackPanel Orientation="Horizontal">
+                <Button Style="{StaticResource PrimaryButton}" Click="ImportCert_Click" Content="＋ 导入证书" />
+                <Button Style="{StaticResource GhostButton}" Margin="10,0,0,0" Click="ExtractCert_Click" Content="从程序中提取证书" />
+            </StackPanel>
+            <TextBlock x:Name="CountText" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" />
+        </Grid>
+
+        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="42" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Border Grid.Row="0" Background="{DynamicResource CardHoverBrush}" CornerRadius="14,14,0,0">
+                    <Grid Margin="18,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="120" />
+                            <ColumnDefinition Width="96" />
+                            <ColumnDefinition Width="190" />
+                            <ColumnDefinition Width="72" />
+                            <ColumnDefinition Width="56" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="证书主题 / 颁发者" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="SHA1 指纹" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Text="有效期至" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="3" Text="生效范围" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="4" Text="启用" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="5" Text="操作" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                    </Grid>
+                </Border>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl x:Name="CertList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{DynamicResource RowLineBrush}" BorderThickness="0,0,0,1" Padding="18,9">
+                                    <Grid MinHeight="36">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="120" />
+                                            <ColumnDefinition Width="96" />
+                                            <ColumnDefinition Width="190" />
+                                            <ColumnDefinition Width="72" />
+                                            <ColumnDefinition Width="56" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid Grid.Column="0" VerticalAlignment="Center">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource BadgeBrush}" VerticalAlignment="Center">
+                                                <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{DynamicResource AccentTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Subject}" FontWeight="SemiBold" FontSize="12.5" TextTrimming="CharacterEllipsis" ToolTip="{Binding SubjectTip}" />
+                                                <TextBlock Text="{Binding Issuer}" FontSize="11" Foreground="{DynamicResource SubtleTextBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" ToolTip="{Binding Issuer}" />
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBlock Grid.Column="1" Text="{Binding ThumbShort}" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" ToolTip="{Binding ThumbTip}" />
+                                        <TextBlock Grid.Column="2" Text="{Binding ExpiryText}" FontSize="12" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Style="{StaticResource Chip}" Padding="7,2" Visibility="{Binding UntrustedVis}" ToolTip="该证书已在「本地计算机\不受信任的证书」存储中">
+                                                <TextBlock Text="不受信任存储" FontSize="11" />
+                                            </Border>
+                                            <Border Style="{StaticResource Chip}" Padding="7,2" Margin="5,0,0,0" Visibility="{Binding PolicyVis}" ToolTip="系统策略层已启用：该证书已写入 SRP 策略证书存储">
+                                                <TextBlock Text="系统策略" FontSize="11" />
+                                            </Border>
+                                            <TextBlock Text="未生效" FontSize="11.5" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Visibility="{Binding InactiveVis}" />
+                                        </StackPanel>
+                                        <CheckBox Grid.Column="4" Style="{StaticResource Switch}" IsChecked="{Binding Enabled, Mode=OneWay}" Click="Toggle_Click" VerticalAlignment="Center" HorizontalAlignment="Left" ToolTip="启用 / 停用此证书规则" />
+                                        <Button Grid.Column="5" Style="{StaticResource DangerIconButton}" Content="&#xE74D;" Click="Delete_Click" ToolTip="删除证书规则" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <StackPanel x:Name="EmptyPanel" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed" Margin="20,40">
+                    <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="34" Foreground="{DynamicResource SubtleTextBrush}" HorizontalAlignment="Center" />
+                    <TextBlock Text="还没有证书黑名单" FontSize="14" Margin="0,10,0,0" HorizontalAlignment="Center" />
+                    <TextBlock Text="导入 .cer / .crt / .pem / .pfx，或从已签名的程序中提取签名者证书" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,6,0,0" HorizontalAlignment="Center" TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <TextBlock Grid.Row="2" Margin="2,12,0,0" FontSize="11.5" Foreground="{DynamicResource SubtleTextBrush}" TextWrapping="Wrap"
+                   Text="说明：拉黑证书会把它加入「本地计算机\不受信任的证书」存储，由守护层拦截其签名的进程；只有开启「系统策略层」后，Windows 才会在程序加载阶段按证书规则直接阻止（需 AuthenticodeEnabled）。证书过期后依然会按指纹匹配，直到你删除规则。" />
+    </Grid>
+</UserControl>

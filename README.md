@@ -1,0 +1,141 @@
+# AppCertBlocker
+
+**应用与证书黑名单管理器 · Application & Certificate Blacklist Manager**
+
+![Platform](https://img.shields.io/badge/platform-Windows%2010%201809%20~%20Windows%2011%2026H2-0078D4)
+![Runtime](https://img.shields.io/badge/runtime-.NET%20Framework%204.7.2-512BD4)
+![License](https://img.shields.io/badge/license-GPL--3.0-7C6CF5)
+![Version](https://img.shields.io/badge/version-1.0.0-22c55e)
+
+把指定的**应用程序**或**代码签名证书**加入黑名单，阻止其运行。深色 / 浅色主题，中文界面，无联网、无遥测。
+
+![应用黑名单（深色）](docs/screenshots/apps-dark.png)
+
+## 功能特性
+
+- **应用黑名单**：按 **路径**、**文件名**、**SHA256 哈希** 添加规则；也可以从当前运行中的进程直接选择。
+- **证书黑名单**：导入 `.cer / .crt / .pem / .der / .pfx`，或从已签名的 exe / dll / msi 中提取签名者证书；拉黑/解除时同步维护「本地计算机\不受信任的证书」存储。
+- **两层拦截**：
+  - **守护层（默认开启）**：每约 0.6 秒扫描新进程，命中规则后结束它并记录日志；可设置为仅记录。
+  - **系统策略层（可选，需管理员）**：把路径规则与证书规则写入 Windows 软件限制策略（SRP），由系统在加载阶段阻止；启用前备份原状态，关闭时还原。
+- **防锁死保护**：拒绝拉黑系统关键进程、Windows 目录、系统盘根目录、Program Files 根目录以及本软件自身；守护层永不处理受保护进程。
+- **托盘**：托盘图标可以**单独关闭**（`设置 → 界面与托盘 → 显示托盘图标`）。关闭后不创建通知区域图标，关闭主窗口即退出程序。支持开机自启与启动时最小化到托盘。
+- **规则与日志**：规则 JSON 导入/导出；日志按天写入数据目录，界面保留最近 500 条。
+- **用户协议与免责声明**：首次启动必须阅读并同意；关于页可随时查看。
+
+| 证书黑名单 | 设置 |
+| --- | --- |
+| ![证书黑名单](docs/screenshots/certs-dark.png) | ![设置](docs/screenshots/settings-dark.png) |
+
+| 运行日志 | 浅色主题 |
+| --- | --- |
+| ![运行日志](docs/screenshots/logs-dark.png) | ![浅色主题](docs/screenshots/apps-light.png) |
+
+## 运行环境
+
+- Windows 10 1809（build 17763）～ Windows 11 26H2，x64
+- **.NET Framework 4.7.2 或更高**（Windows 10 1809 与 Windows 11 已内置，无需额外安装 .NET 8 或第三方运行库）
+- 管理员权限（清单要求 `requireAdministrator`）
+
+## 使用方法
+
+可用三种形式分发：
+
+- **单文件版**：`AppCertBlocker-1.0.0-single-win-x64.exe` —— 只有这一个 exe，所有内容（图标、界面、用户协议文本）都已内嵌，不需要 `.config` 或任何附带 DLL，双击即可运行。
+- **安装包**：`AppCertBlocker-Setup-1.0.0.exe` —— 安装到 Program Files，创建开始菜单快捷方式，可通过「应用和功能」干净卸载。
+- **绿色压缩包**：`AppCertBlocker-1.0.0-win-x64-portable.7z` —— 解压后运行其中的 `AppCertBlocker.exe`。
+
+1. 运行单文件版 / 安装包，或解压绿色版后运行 `AppCertBlocker.exe`；首次启动请阅读并同意《用户协议与免责声明》。
+2. 在「应用黑名单」点击 **添加程序**，选择要拉黑的 exe，并选择匹配方式：
+   - **路径规则（推荐）**：只拦截这个位置上的这个程序；开启系统策略层后同时写入 SRP。
+   - **文件名规则**：拦截所有同名程序（可能误伤，仅守护层执行）。
+   - **SHA256 哈希规则**：内容相同即命中，改名/移动仍有效（仅守护层执行）。
+   - **发布者证书规则**：会把证书加入「证书黑名单」，拦截同一证书签名的全部程序。
+3. 在「证书黑名单」导入或提取证书，即可写入「不受信任的证书」存储并由守护层拦截其签名进程。
+4. 如需系统级加载阶段拦截，在「设置」中开启 **系统策略层**（会执行 `gpupdate /force`，可能等待数秒）。
+5. 删除规则、关闭系统策略层或卸载软件都会恢复对应设置。
+
+命令行参数（供快捷方式 / 自动化使用）：
+
+| 参数 | 说明 |
+| --- | --- |
+| `--minimized` | 启动时不显示主窗口（需开启「显示托盘图标」与「启动时最小化到托盘」） |
+| `--page=apps\|certs\|logs\|settings` | 启动后直接打开指定页面 |
+| `--cleanup-policy` | 解除本软件写入的系统策略、移除本软件加入的证书与开机自启项后退出（卸载程序会调用） |
+
+## 拦截方式与边界（请务必阅读）
+
+- **守护层是用户态轮询**，拦截存在约 0.6 秒的窗口，可被结束进程、改名、更高权限用户解除，**不是安全对抗级产品**，不能替代杀毒 / EDR。
+- **系统策略层依赖微软的软件限制策略（SRP）**。微软自 Windows 10 1803 起已标记弃用，可能被域组策略或第三方安全软件覆盖，或在未来 Windows 更新中失效。强烈建议开启前创建系统还原点。
+- 本软件在 Windows 11 Build 26300 上实测确认：SRP 的路径规则与证书规则可用，但 **`AuthenticodeEnabled` 必须为 1，整个 SRP 引擎才会执行路径规则**；本软件在管理期间会写 1，关闭时还原。
+- 系统会**按进程缓存** SRP 判定：如果某个进程（例如之前启动过目标程序的资源管理器）放行过该程序，需要注销 / 重启后才生效；守护层不受此限制。
+- 源管理器与证书规则对**目录签名（catalog）**、脚本等场景的支持有限；本软件按内嵌 Authenticode 签名者证书匹配。
+- 只把证书加入「不受信任的证书」存储**并不会阻止程序运行**，它只影响签名信任；真正的运行拦截由守护层与系统策略层完成。
+- 本软件拒绝拉黑系统关键进程与 Windows 目录下的程序（包括 `notepad.exe` 等），这是为了防止误操作损坏系统。
+
+## 项目结构
+
+```
+AppCertBlocker/
+├─ src/AppCertBlocker/          WPF 主程序（.NET Framework 4.7.2，C#）
+│   ├─ Core/                    规则存储、规则匹配、证书服务、守护引擎、SRP 策略管理、日志、自启、单实例
+│   ├─ Models/                  AppRule / CertRule / AppSettings / SrpState 等数据模型
+│   ├─ Views/                   应用黑名单页、证书页、日志页、设置页、协议弹窗、添加规则对话框、进程选择器
+│   ├─ Themes/                  Dark.xaml / Light.xaml
+│   └─ Resources/               app.ico / app.png / 用户协议文本
+├─ tests/AppCertBlocker.Tests/  单元测试 + 可选的真实 SRP / 守护引擎集成测试
+├─ installer/AppCertBlocker.iss Inno Setup 安装脚本
+├─ tools/make-icon.ps1          用 System.Drawing 自绘应用图标
+├─ docs/                        截图、用户协议
+├─ build/                       打包输出（安装包与 7z 绿色包）
+├─ CHANGELOG.md / README.md / LICENSE
+```
+
+## 从源码构建
+
+环境：.NET SDK（用于 MSBuild 与 Roslyn，仅构建期使用，产物不依赖它）+ 离线 NuGet 缓存中的
+`Microsoft.NETFramework.ReferenceAssemblies` 1.0.3；Windows 上运行。
+
+```powershell
+# 还原依赖（只需一次；需要 NuGet 源或本地缓存）
+dotnet restore src\AppCertBlocker\AppCertBlocker.csproj
+
+# 构建（x64, Release）
+dotnet build src\AppCertBlocker\AppCertBlocker.csproj -c Release
+
+# 测试（单元测试）
+dotnet build tests\AppCertBlocker.Tests\AppCertBlocker.Tests.csproj -c Release
+tests\AppCertBlocker.Tests\bin\Release\net472\AppCertBlocker.Tests.exe
+
+# 真实集成测试（会短暂写入并还原 SRP 策略；需要管理员 + 一个自签名测试程序及其证书）
+$env:ACB_LAB_EXE = 'C:\path\signed-test.exe'
+$env:ACB_LAB_CER = 'C:\path\cert.der'
+tests\AppCertBlocker.Tests\bin\Release\net472\AppCertBlocker.Tests.exe --integration
+
+# 安装包（Inno Setup 6.4+）
+iscc installer\AppCertBlocker.iss
+
+# 绿色包
+7z a -t7z -mx=9 build\AppCertBlocker-1.0.0-win-x64-portable.7z <发布目录>\*
+```
+
+产物：`AppCertBlocker.exe`（约 180 KB）+ `AppCertBlocker.exe.config`，全部依赖均来自系统自带的 .NET Framework 4.7.2+。
+
+## 测试
+
+- 单元测试：11 项，覆盖路径 / 文件名 / SHA256 / 证书指纹匹配、受保护进程与目录、规则存储往返与导入导出、设置持久化、SrpState JSON 往返、自签证书 PEM / DER / 规则往返、日志、程序摘要。
+- 集成测试（`--integration`）：6 项，真实写入 SRP 路径规则、证书规则并验证系统拦截、解除后恢复；验证守护层仅记录模式与结束命中 SHA256 规则的进程。
+- 发布前本机运行结果：**17 / 17 通过**（Windows 11 Build 26300）。集成测试需要管理员权限；没有测试夹具时会自动跳过。
+
+## 开源与致谢
+
+- 本项目**没有使用任何第三方开源代码**，全部逻辑基于 .NET Framework 与 Win32 API 自行实现。
+- 设计 / 文档参考：Microsoft Learn 关于 Software Restriction Policies（`CodeIdentifiers` 注册表结构与 `AuthenticodeEnabled` 的说明）；[BASP](https://github.com/capnspacehook/basp)（MIT）作为 SRP 规则管理思路的调研对象，未复用其代码。
+- 图标由 `tools/make-icon.ps1` 自绘，无外部素材。
+- 许可证：**GNU General Public License v3.0**，见 [LICENSE](LICENSE)。
+
+## 作者
+
+**ManYi（LuLu）** · womanyi2023@outlook.com · GitHub: [@Womanyi](https://github.com/Womanyi)
+
+项目主页：<https://github.com/Womanyi/AppCertBlocker>
